@@ -152,6 +152,23 @@ M1 delivers the thinnest playable game: a Screen and phones in a room, the cross
     - Kim check: the crop and the case study read well on the live hub
   - Gate: Kim approves adding Pinpoint to the public hub
 
+## M9 — After launch
+
+- [ ] F62 Ready before the next round
+  - Spec: Transitions, Scheduled timers, Player view `/play/:code`, Screen view `/screen/:code`, Role views (as amended by DECISIONS "Proposed spec changes": Ready before the next round)
+  - Depends: F60
+  - Done when:
+    - SCOREBOARD no longer schedules `scoreboardDone`; `scoreboardDone` and `SCOREBOARD_MS` are gone from `server/reducer.ts` and `shared/constants.ts`
+    - `player:ready {}` (zod schema in `shared/schemas.ts`, handled in `server/sockets.ts`) adds the sender to `game.readyIds` in SCOREBOARD only; refused outside SCOREBOARD (the existing `notNow` text), while paused ("The game is paused"), and a second Ready is rejected; entering SCOREBOARD clears `readyIds`
+    - When every connected player (waiting ones included) is ready, `allReady` is scheduled in `ALL_READY_MS` 1000 ms, also when the condition turns true through a disconnect, leave or kick; on firing it re-checks (a reconnect may have reopened it) and opens the next round; with no player connected the board holds; it is a phase timer, so a pause holds it and the resume restarts it; stale epoch/round/game guards apply
+    - `vip:next` in SCOREBOARD still opens the next round at once, whoever is not ready
+    - ScreenView and PlayerView in SCOREBOARD carry `readyIds`; the leak test still passes unchanged
+    - Phone scoreboard (and the waiting player's Next departure card): full-width 64 px primary **Ready** button; after the tap, "Ready · waiting for" plus the emoji of connected players not yet ready; disabled while paused; 30 ms vibration on tap
+    - Screen scoreboard: a READY gate label on each ready player's row and "Waiting for N to press Ready" under the board ("All aboard" when none)
+    - Dev bots press Ready 1–3 s into each SCOREBOARD; the e2e smoke game (`e2e/game.spec.ts`) presses Ready on every phone between rounds and still reaches the finale
+    - DECISIONS row for the details chosen; spec stays as Kim applied it
+  - Tests: reducer (ready, double ready, refused outside SCOREBOARD and while paused, allReady via last tap and via disconnect/kick, reconnect before allReady fires keeps the board, VIP Next override, pause holds allReady, last round still goes REVEAL → FINAL); sockets (`player:ready` validated and acked); views (`readyIds` in SCOREBOARD only); `Play.test.tsx` (Ready button, waiting-for line, disabled while paused); devBots (bot readies); e2e as above
+
 ## Bugs
 
 - [x] B01 Generation fails while Wikidata lags

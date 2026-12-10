@@ -86,3 +86,16 @@ None open: the spec's four questions were settled at the spec review on 2026-11-
 
 - Folder layout (F60): drop `deploy-kit/` from the `docs/` line; F60 moved its files into place and deleted it.
 - Wikidata and Commons resolution (B01): drop "Wikidata API calls pass `maxlag=5`" (DECISIONS 69).
+- Ready before the next round (F62, Kim's request 2026-12-11). The scoreboard no longer ends by itself: it waits until every connected player presses Ready, or the VIP presses Next. Kim applies these to `docs/spec.md`:
+  - Game flow and state machine, diagram: replace `SCOREBOARD --> INTRO: scoreboardDone (6 s), or VIP Next` with `SCOREBOARD --> INTRO: allReady, or VIP Next`.
+  - Phases, SCOREBOARD row: replace "Departures-board standings | `SCOREBOARD_MS` 6 s" with "Departures-board standings; each phone shows **Ready** | Until every connected player is Ready (then `ALL_READY_MS` 1 s), or the VIP presses Next".
+  - Transitions: replace the SCOREBOARD `timer scoreboardDone` row with two rows: "SCOREBOARD | `player:ready {}` from a connected player who is not yet ready | SCOREBOARD | Add them to `game.readyIds` (final for this scoreboard); when every connected player is ready, schedule `allReady` in `ALL_READY_MS`" and "SCOREBOARD | `timer allReady` (still every connected player ready, at least one connected) or `vip:next` | INTRO, next round number | **Open round**". In the REVEAL → SCOREBOARD row, replace "SCOREBOARD schedules `scoreboardDone`" with "entering SCOREBOARD clears `game.readyIds`". Add `player:ready` to the list of actions rejected while `paused`.
+  - Scheduled timers: replace the `scoreboardDone` row with "`allReady` | the last connected player presses Ready, or the last not-ready player disconnects, leaves or is kicked | `ALL_READY_MS` 1000 ms".
+  - Game length: replace "+ 6 s scoreboard ≈ 51 s at most. 10 rounds ≈ 8.5 minutes" with "+ the scoreboard, as long as the slowest Ready ≈ 50 s plus that wait. 10 rounds ≈ 8.5 minutes".
+  - Screen view, Scoreboard bullet: add "A player who pressed Ready shows a READY gate label at the end of their row; under the board, 'Waiting for 2 to press Ready' (flaps), or 'All aboard' once everyone is."
+  - Player view, item 7: replace with "**Scoreboard**: their boarding pass stays, with the new rank and 'Next: Round 4 of 10', and a full-width 64 px primary **Ready** button. After the tap (vibrate 30 ms) the button becomes 'Ready · waiting for' and the emoji of the connected players still not ready, shrinking as they tap. A waiting (mid-game) player gets the same button on their Next departure card. Disabled while paused."
+  - VIP controls: after "SCOREBOARD to the next round" in the **Next** bullet, add ", whoever is not yet Ready".
+  - Room state: `GameState` gains `readyIds: string[]` (players who pressed Ready on this scoreboard; cleared on entering SCOREBOARD).
+  - Role views: SCOREBOARD ScreenView and PlayerView carry `readyIds`.
+  - Client to server: add "`player:ready` | Player | `{}` | SCOREBOARD only; refused while paused".
+  - Defaults chosen here (Kim may change): Ready is final (no un-ready); waiting mid-game joiners count, since they play the next round; disconnected players never block; with nobody connected the board holds; dev bots press Ready 1–3 s into the scoreboard.
