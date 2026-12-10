@@ -57,21 +57,15 @@ TEST=${AUTOPILOT_TEST:-}
 # Project facts, rendered once by the bootstrap.
 APP='pinpoint'
 APP_TITLE='Pinpoint'
-GH_REPO='kim-nejudne/portfolio'
+GH_REPO='kim-nejudne/pinpoint'
 REPO_VISIBILITY='public'
 DROPLET='165.245.189.5'
 HEALTH_PATH='/healthz'
 WORKFLOW='deploy.yml'
+# What the push starts: a deploy, or (no deploy target) just CI.
+RUN_NOUN='deploy run'
 # Exists once F01 has scaffolded the project; before that there is nothing to check.
 SCAFFOLD_FILE='package.json'
-# Monorepo mode: the app is pinpoint/ of kim-nejudne/portfolio. The run works in a git worktree of its
-# own on BRANCH, so Kim keeps working (and committing) anywhere in the repo meanwhile. Only
-# commits whose paths all match PUSH_ALLOWED are pushed: the app and a few named root files.
-APP_DIR='pinpoint'
-BRANCH='autopilot/pinpoint'
-PUSH_ALLOWED='^(pinpoint/|\.github/workflows/(ci|deploy-pinpoint|deploy-hub)\.yml$|README\.md$|hub/)'
-INSTALL_CMD='npm ci'
-LOCKFILE='package-lock.json'
 # The checks, in order: "name|command". The same list as the verify skill and CI.
 GATE=(
   'format|npm run format:check'
@@ -134,16 +128,6 @@ fi
 PROJECT=$AUTOPILOT_HOME
 cd "$PROJECT"
 REPO=$(git rev-parse --show-toplevel)
-# Kim's checkout. PROJECT and REPO move to the worktree once preflight has checked the launch.
-CHECKOUT=$PROJECT
-CHECKOUT_REPO=$REPO
-WORKTREE=$CACHE/worktree
-# Set once the deploy is live: the cleanup then removes the worktree and its branch.
-WORKTREE_REMOVE=0
-if [[ ${PROJECT#"$REPO"/} != "$APP_DIR" ]]; then
-  echo "This runner is for $APP_DIR/ of its repo, but it sits in ${PROJECT#"$REPO"/}/." >&2
-  exit 1
-fi
 # Client engagements never use Kim's droplet, accounts or this runner.
 case $PROJECT/ in
   "$HOME"/Documents/work/*)
@@ -321,7 +305,7 @@ phase_style() {
     'usage limit'* | 'API busy'*) icon=⏳ ascii='~' color=$C_RED spin=SPIN_CLOCK ;;
     'retrying soon'*) icon=🔁 ascii='~' spin=SPIN_CLOCK ;;
     pushing* | 'push retry'*) icon=📤 ascii='^' color=$C_BLUE spin=SPIN_PULSE ;;
-    'waiting for the'* | 'deploy run'*) icon=🚀 ascii='>' color=$C_MAGENTA ;;
+    'waiting for the'* | 'deploy run'* | 'CI run'*) icon=🚀 ascii='>' color=$C_MAGENTA ;;
     'checking the live site'* | 'live check'*) icon=🌐 ascii='@' color=$C_GREEN ;;
     done*) icon=🎉 ascii='*' color=$C_GREEN spin=SPIN_NONE ;;
     *) icon=🔧 ascii='.' color=$C_DIM ;;
@@ -401,7 +385,7 @@ $1 ~ /^[0-9][0-9]:[0-9][0-9]:[0-9][0-9]$/ {
   else if ($2 == "Usage" && $5 == "Waiting") waited[cur] += dur($6)
   else if ($2 == "API" && $3 == "busy") { for (i = 4; i < NF; i++) if ($i == "in") { waited[cur] += dur($(i + 1)); break } }
   else if ($2 == "Roadmap" && $3 == "loop") t0 = t
-  else if ($2 == "Live:" && t0 >= 0) { tl[m++] = t - t0; t0 = -1 }
+  else if (($2 == "Live:" || ($2 == "CI" && $3 == "green:")) && t0 >= 0) { tl[m++] = t - t0; t0 = -1 }
 }
 END { print "M\t" median(s, n, 20); print "T\t" median(tl, m, 10) }'
 
@@ -711,17 +695,6 @@ write_report() {
     echo "- Live URL: $LIVE_URL"
     [[ -n $EARLY_STATE ]] && echo "- Early deploy (mid-run): $EARLY_STATE"
     echo
-    echo "## Worktree"
-    echo
-    if ((WORKTREE_REMOVE)); then
-      echo "- Pushed from \`$BRANCH\`; the worktree and the branch are removed. In $CHECKOUT_REPO run \`git pull --rebase\` to get the build (prep's commits on your main are already in it)."
-    elif [[ -d $WORKTREE ]]; then
-      echo "- The work is on branch \`$BRANCH\` in $WORKTREE, not on main. The next run resumes there; nothing is lost."
-      echo "- To look at it: \`cd $WORKTREE/$APP_DIR\`. Don't change $APP_DIR/ in your own checkout until it is pushed."
-    else
-      echo "- No worktree was made (the run stopped before it)."
-    fi
-    echo
     echo "## Kim checks"
     echo
     echo "- $(kim_checks) open under \"## Kim checks\" in docs/PROGRESS.md"
@@ -757,9 +730,6 @@ cleanup() {
     git log --oneline "$RUN_HEAD_AT_START..HEAD" 2>/dev/null || true
   } >"$RUN/summary.txt" 2>&1 || true
   ((DRY_RUN)) || write_report "$rc"
-  if ((WORKTREE_REMOVE)); then
-    worktree_down >>"$RUN_LOG" 2>&1 || echo "Could not remove the worktree $WORKTREE or branch $BRANCH (see $RUN_LOG); remove them by hand." >&3
-  fi
   ui_teardown
   [[ $SELF == "$CACHE"/running.*.sh ]] && rm -f -- "$SELF"
   {
@@ -799,8 +769,7 @@ kim_checks() {
   n=$(sed -n '/^## Kim checks/,/^<!-- entries below/p' docs/PROGRESS.md 2>/dev/null | grep -c '^- \[ \] ') || true
   echo "${n:-0}"
 }
-# The whole worktree is the run's own, root files included (F01 edits the root ci.yml).
-dirty() { [[ -n $(git status --porcelain --untracked-files=all -- ':/') ]]; }
+dirty() { [[ -n $(git status --porcelain --untracked-files=all -- .) ]]; }
 
 # Kill dev servers left behind by an earlier session, only if they run from this repo.
 kill_strays() {
@@ -816,7 +785,7 @@ kill_strays() {
 stash_changes() {
   local msg=$1
   if dirty; then
-    git stash push --include-untracked -m "$APP-autopilot: $msg" -- ':/' >/dev/null
+    git stash push --include-untracked -m "$APP-autopilot: $msg" -- . >/dev/null
     log warn "Stashed uncommitted changes as \"$APP-autopilot: $msg\" ($(git stash list | head -1 | cut -d: -f1))"
   fi
 }
@@ -831,96 +800,6 @@ commit_docs() {
   # Only these files: a blocked session may have staged half-built code as well.
   git commit -q -m "$msg" -m "Recorded by scripts/autopilot.sh while running unattended." -- "${files[@]}"
   log info "Committed ${files[*]}: $msg"
-}
-
-# ---------------------------------------------------------------------------------------------
-# Monorepo: the worktree
-
-# Paths in commits main has that origin/main lacks, outside PUSH_ALLOWED. The worktree starts
-# from main, so those commits would be pushed with the build: Kim pushes or moves them first.
-foreign_on_main() {
-  git -C "$CHECKOUT_REPO" rev-parse -q --verify origin/main >/dev/null || return 0
-  git -C "$CHECKOUT_REPO" log --format= --name-only origin/main..main | sed '/^$/d' | sort -u | grep -vE "$PUSH_ALLOWED" || true
-}
-launch_base_ok() {
-  local foreign
-  foreign=$(foreign_on_main)
-  [[ -z $foreign ]] && return 0
-  echo "main has unpushed commits outside $APP_DIR/ and the allowed root files; push or move them first:"
-  echo "$foreign"
-  return 1
-}
-# Uncommitted changes to the app in Kim's checkout would be invisible to the worktree.
-checkout_app_clean() {
-  local changes
-  changes=$(git -C "$CHECKOUT" status --porcelain --untracked-files=all -- .)
-  [[ -z $changes ]] && return 0
-  echo "uncommitted changes in $APP_DIR/ of your checkout (the run works from main and would not see them):"
-  echo "$changes"
-  return 1
-}
-
-# Create the worktree on BRANCH from main, or resume the one an earlier run left. Then move
-# PROJECT and REPO into it, copy the gitignored agent files over and install dependencies.
-worktree_up() {
-  local wt_branch
-  if git -C "$CHECKOUT_REPO" worktree list --porcelain | grep -qxF "worktree $WORKTREE"; then
-    wt_branch=$(git -C "$WORKTREE" rev-parse --abbrev-ref HEAD)
-    [[ $wt_branch == "$BRANCH" ]] || die "$WORKTREE is on $wt_branch, not $BRANCH; remove it (git worktree remove) and start again"
-    if ! git -C "$CHECKOUT_REPO" merge-base --is-ancestor main "$BRANCH"; then
-      [[ -z $(git -C "$WORKTREE" status --porcelain --untracked-files=all) ]] ||
-        die "main moved since the last run and $WORKTREE has uncommitted work; commit or stash it there, then start again"
-      if ! git -C "$WORKTREE" rebase -q main >>"$RUN_LOG" 2>&1; then
-        git -C "$WORKTREE" rebase --abort >/dev/null 2>&1 || true
-        die "rebasing $BRANCH onto main conflicted; resolve it in $WORKTREE, then start again"
-      fi
-      log info "Rebased $BRANCH onto main (main moved since the last run)."
-    fi
-    log info "Resuming in the worktree $WORKTREE ($BRANCH)."
-  else
-    [[ -e $WORKTREE ]] && die "$WORKTREE exists but is not a worktree of $CHECKOUT_REPO; move it away, then start again"
-    git -C "$CHECKOUT_REPO" worktree prune
-    git -C "$CHECKOUT_REPO" worktree add -q -B "$BRANCH" "$WORKTREE" main >>"$RUN_LOG" 2>&1 ||
-      die "git worktree add failed (see $RUN_LOG)"
-    rm -f "$CACHE/installed.sha256"
-    log info "Working in a new worktree $WORKTREE on $BRANCH (from main)."
-  fi
-  # .claude/ and CLAUDE.md are gitignored, so a worktree has none. Kim's copies win, except the
-  # reviewers' memory, which the worktree keeps from an earlier run.
-  mkdir -p "$WORKTREE/$APP_DIR/.claude"
-  rsync -a --exclude 'agent-memory/' "$CHECKOUT/.claude/" "$WORKTREE/$APP_DIR/.claude/"
-  if [[ -d $CHECKOUT/.claude/agent-memory && ! -d $WORKTREE/$APP_DIR/.claude/agent-memory ]]; then
-    cp -a "$CHECKOUT/.claude/agent-memory" "$WORKTREE/$APP_DIR/.claude/"
-  fi
-  if [[ -f $CHECKOUT/CLAUDE.md ]]; then cp -- "$CHECKOUT/CLAUDE.md" "$WORKTREE/$APP_DIR/CLAUDE.md"; fi
-  PROJECT=$WORKTREE/$APP_DIR
-  REPO=$WORKTREE
-  cd "$PROJECT"
-  [[ $(git rev-parse --abbrev-ref HEAD) == "$BRANCH" ]] || die "the worktree is not on $BRANCH"
-  install_deps
-}
-
-# Install dependencies in the worktree when the lockfile is new or changed since the last install.
-install_deps() {
-  local sum
-  [[ -f $LOCKFILE ]] || return 0
-  sum=$(sha256sum -- "$LOCKFILE" | cut -d' ' -f1)
-  [[ $(cat "$CACHE/installed.sha256" 2>/dev/null) == "$sum" ]] && return 0
-  log info "Installing dependencies in the worktree ($INSTALL_CMD)…"
-  bash -c "$INSTALL_CMD" >>"$RUN_LOG" 2>&1 </dev/null || die "$INSTALL_CMD failed in $PROJECT (see $RUN_LOG)"
-  echo "$sum" >"$CACHE/installed.sha256"
-}
-
-# After a live deploy: keep the reviewers' memory, then remove the worktree and its branch.
-worktree_down() {
-  if [[ -d $WORKTREE/$APP_DIR/.claude/agent-memory ]]; then
-    mkdir -p "$CHECKOUT/.claude/agent-memory"
-    rsync -a "$WORKTREE/$APP_DIR/.claude/agent-memory/" "$CHECKOUT/.claude/agent-memory/"
-  fi
-  cd "$CHECKOUT"
-  git -C "$CHECKOUT_REPO" worktree remove --force "$WORKTREE"
-  git -C "$CHECKOUT_REPO" branch -q -D "$BRANCH"
-  rm -f "$CACHE/installed.sha256"
 }
 
 run_gate() {
@@ -969,8 +848,7 @@ push_range() {
 # changes unchanged since the run started (a session that got past the hook with a shell edit).
 # Prints the problems to $RUN/push-guard.txt and returns 1 if there are any.
 SECRET_RE='-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-(proj-)?[A-Za-z0-9]{32,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|-----BEGIN OPENSSH PRIVATE KEY-----'
-# Paths are relative to the repo root, so .claude/ may sit at any depth.
-FORBIDDEN_PATHS_RE='(^|/)(\.env(\..*)?|.*\.pem|.*\.key|id_(rsa|ed25519|ecdsa)(\.pub)?|CLAUDE(\.local)?\.md)$|(^|/)\.claude/'
+FORBIDDEN_PATHS_RE='(^|/)(\.env(\..*)?|.*\.pem|.*\.key|id_(rsa|ed25519|ecdsa)(\.pub)?|CLAUDE(\.local)?\.md)$|^\.claude/'
 push_guard() {
   local range out="$RUN/push-guard.txt" bad paths hits
   range=$(push_range)
@@ -978,11 +856,8 @@ push_guard() {
   paths=$(git log --format= --name-only "$range" | sed '/^$/d' | sort -u)
   bad=$(grep -E "$FORBIDDEN_PATHS_RE" <<<"$paths" | grep -vE '(^|/)\.env\.example$' || true)
   [[ -n $bad ]] && printf 'Agent files or secrets in commits (%s):\n%s\n\n' "$range" "$bad" >>"$out"
-  # Only this app and the named root files ship: never another project's work, or Kim's.
-  bad=$(grep -vE "$PUSH_ALLOWED" <<<"$paths" || true)
-  [[ -n $bad ]] && printf 'Paths outside %s/ and the allowed root files (%s):\n%s\n\n' "$APP_DIR" "$range" "$bad" >>"$out"
   # This file holds the patterns themselves; any change to it is caught below instead.
-  hits=$(git log -p --format='commit %h' "$range" -- ':/' ':!scripts/autopilot.sh' | grep -E '^(commit |\+)' | grep -E "^commit |$SECRET_RE" |
+  hits=$(git log -p --format='commit %h' "$range" -- . ':!scripts/autopilot.sh' | grep -E '^(commit |\+)' | grep -E "^commit |$SECRET_RE" |
     awk '/^commit / { c = $2; next } { print c ": " substr($0, 1, 60) "…" }' || true)
   [[ -n $hits ]] && printf 'Lines that look like secrets:\n%s\n\n' "$hits" >>"$out"
   if command -v gitleaks >/dev/null && ! gitleaks git --no-banner --redact --log-opts="$range" >>"$out" 2>&1; then
@@ -1072,14 +947,6 @@ dry_run_checks() {
   dry_check "roadmap.mjs and spec.mjs answer" bash -c 'node .claude/scripts/roadmap.mjs next >/dev/null && node .claude/scripts/spec.mjs --toc >/dev/null'
   dry_check "claude CLI runs" claude --version
   dry_check "sessions can't use ~/.ssh or gh's login (bwrap)" sandbox_ok
-  dry_check "main carries nothing unpushed outside $APP_DIR/ and the allowed root files" launch_base_ok
-  dry_check "no uncommitted changes in $APP_DIR/ of your checkout" checkout_app_clean
-  dry_check "rsync is installed (copies .claude/ into the worktree)" command -v rsync
-  if git worktree list --porcelain | grep -qxF "worktree $WORKTREE"; then
-    log info "  - an earlier run's worktree $WORKTREE ($BRANCH) is there; a real run resumes in it"
-  else
-    log info "  - a real run creates the worktree $WORKTREE on $BRANCH from main"
-  fi
   if [[ -n $OFFLINE ]]; then
     log warn "  - gh, deploy secrets, droplet and live URL skipped (AUTOPILOT_OFFLINE)"
   else
@@ -1089,9 +956,9 @@ dry_run_checks() {
     dry_check "droplet $DROPLET reachable, disk and stack dir fine" droplet_ok
     dry_check "$LIVE_URL answers over TLS (placeholder 503 or app 200)" live_ok
   fi
-  if [[ -f $REPO/.github/workflows/$WORKFLOW ]]; then
+  if [[ -f .github/workflows/$WORKFLOW ]]; then
     dry_check "$WORKFLOW keeps the job and step names this script matches" \
-      bash -c "cd \"\$1\" && grep -q 'name: checks' \"\$2\" && grep -q 'name: droplet' \"\$2\" && grep -q 'build and smoke-test the image' \"\$2\"" _ "$REPO" ".github/workflows/$WORKFLOW"
+      bash -c "grep -q 'name: checks' .github/workflows/$WORKFLOW && grep -q 'name: droplet' .github/workflows/$WORKFLOW && grep -q 'build and smoke-test the image' .github/workflows/$WORKFLOW"
   else
     log info "  - $WORKFLOW not written yet (F60 writes it from docs/deploy-kit/)"
   fi
@@ -1120,8 +987,6 @@ You are running unattended, launched by scripts/autopilot.sh. Kim is away and ca
 - Never push, deploy, run gh, ssh, scp, docker against the droplet, or sudo. Never change git remotes or git config. Never edit docs/spec.md or scripts/autopilot.sh. The script does the push and deploy.
 - Never stage .claude/, CLAUDE.md or .env* (they are gitignored; never force-add them).
 - Build exactly one feature, commit it, then stop.
-- This app is $APP_DIR/ of a monorepo, and you work in a git worktree of it on branch $BRANCH (the current directory is the app). Touch only files inside it, except exactly these, and only when the feature names them: ../.github/workflows/ci.yml (F01: this app's jobs), ../.github/workflows/$WORKFLOW and ../README.md (the deploy feature), and ../hub/ with ../.github/workflows/deploy-hub.yml (the hub spoke feature). Every other project in the repo is a read-only reference: copy patterns from it, never edit or import it. The script refuses to push any commit that touches another path.
-- Stage by path (\`git add -- <paths>\`); never \`git add -A\` without \`-- .\` and the named root files. Never switch branches or touch other worktrees.
 EOF
 )
 
@@ -1132,8 +997,6 @@ DISALLOWED=(
   'Bash(gh:*)' 'Bash(ssh:*)' 'Bash(scp:*)' 'Bash(rsync:*)' 'Bash(sftp:*)'
   'Bash(docker:*)' 'Bash(rm -rf:*)' 'Bash(sudo:*)'
   'Bash(node .claude/scripts/roadmap.mjs ungate:*)' 'AskUserQuestion'
-  'Bash(git switch:*)' 'Bash(git worktree:*)' 'Bash(git branch -D:*)' 'Bash(git branch -d:*)'
-  'Bash(git stash drop:*)' 'Bash(git stash clear:*)'
 )
 # Kim's user-level RTK hook rewrites some commands to `rtk <command>` before the deny list
 # sees them (a real session ran `git push --dry-run` that way), so deny those forms too.
@@ -1387,18 +1250,10 @@ if [[ -n $OFFLINE ]]; then
 else
   gh auth status >/dev/null 2>&1 || die "gh is not logged in (gh auth login)"
 fi
-# Your checkout may be on any branch: the run starts from main, in a worktree of its own.
-command -v rsync >/dev/null || die "missing tool: rsync"
+[[ $(git rev-parse --abbrev-ref HEAD) == main ]] || die "not on main"
 [[ -f .claude/skills/next-feature/SKILL.md ]] || die ".claude/skills/next-feature/SKILL.md is missing; the bootstrap writes it"
 check_remote
 git fetch -q origin 2>>"$RUN_LOG" || log warn "git fetch failed; continuing offline until the push"
-if ((!DRY_RUN)); then
-  # Kim is still at the keyboard here, so these stop the run rather than work around it.
-  launch_base_ok >"$RUN/launch-base.txt" || die "$(head -1 "$RUN/launch-base.txt") (see $RUN/launch-base.txt)"
-  checkout_app_clean >"$RUN/checkout.txt" || die "$(head -1 "$RUN/checkout.txt") (see $RUN/checkout.txt)"
-  worktree_up
-  RUN_HEAD_AT_START=$(git rev-parse HEAD)
-fi
 
 RM_DONE_AT_START=$(roadmap_next | sed -nE 's/^Done: ([0-9]+)\/.*/\1/p') || true
 [[ -n $RM_DONE_AT_START ]] || die "roadmap.mjs did not report progress"
@@ -1408,8 +1263,7 @@ queue_refresh
 log info "Roadmap: $RM_DONE/$RM_TOTAL done, $START_TODO to build. A feature takes ~$(fmt_dur "$FEAT_MEDIAN") (median), checks and deploy ~$(fmt_dur "$TAIL_EST")."
 
 RESUMING=0
-# A dry run has no worktree yet; checkout_app_clean covers your checkout instead.
-if ((!DRY_RUN)) && dirty; then
+if dirty; then
   if roadmap_next | grep -q '^Resume:'; then
     RESUMING=1
     log warn "Uncommitted changes belong to the [~] feature; the first session resumes them."
@@ -1549,13 +1403,13 @@ watch_run() {
   local id=$1 json status conclusion step started unknown=0
   WATCH_ERR=''
   started=$(date +%s)
-  log info "Watching deploy run $id: $(gh run view "$id" --json url --jq .url 2>>"$RUN_LOG")"
+  log info "Watching $RUN_NOUN $id: $(gh run view "$id" --json url --jq .url 2>>"$RUN_LOG")"
   while :; do
     json=$(gh run view "$id" --json status,conclusion,jobs 2>>"$RUN_LOG") || json='{}'
     status=$(jq -r '.status // "unknown"' <<<"$json" 2>/dev/null) || status=unknown
     conclusion=$(jq -r '.conclusion // ""' <<<"$json" 2>/dev/null) || conclusion=''
     step=$(jq -r '[.jobs[]?.steps[]? | select(.status == "in_progress") | .name] | first // ""' <<<"$json" 2>/dev/null) || step=''
-    PHASE="deploy run $id: $status${step:+ · $step}"
+    PHASE="$RUN_NOUN $id: $status${step:+ · $step}"
     render_status
     if [[ $status == completed ]]; then
       [[ $conclusion == success ]] && return 0
@@ -1565,20 +1419,20 @@ watch_run() {
       # Without step data, the log's own "job<TAB>step<TAB>line" prefixes name them.
       [[ -s $RUN/deploy-$id-failed-steps.txt ]] ||
         cut -f1,2 "$RUN/deploy-$id-failed.log" | grep $'\t' | sort -u >"$RUN/deploy-$id-failed-steps.txt" || true
-      log err "Deploy run $id ended: $conclusion at $(paste -sd, "$RUN/deploy-$id-failed-steps.txt") (log: $RUN/deploy-$id-failed.log)"
+      log err "${RUN_NOUN^} $id ended: $conclusion at $(paste -sd, "$RUN/deploy-$id-failed-steps.txt") (log: $RUN/deploy-$id-failed.log)"
       return 1
     fi
     if [[ $status == unknown ]]; then
       unknown=$((unknown + 1))
       if ((unknown >= 40)); then
-        WATCH_ERR="gh could not read deploy run $id for 10 min; check it by hand"
+        WATCH_ERR="gh could not read $RUN_NOUN $id for 10 min; check it by hand"
         return 2
       fi
     else
       unknown=0
     fi
     if (($(date +%s) - started >= $(secs 5400))); then
-      WATCH_ERR="deploy run $id did not finish in 90 min; check it by hand"
+      WATCH_ERR="$RUN_NOUN $id did not finish in 90 min; check it by hand"
       return 2
     fi
     for _ in $(seq 1 "$(secs 15)"); do
@@ -1708,8 +1562,8 @@ $(tail -120 "$failed_log")"
       done
     else
       notify 'Deploy failed' "Run $RUN_ID"
-      DEPLOY_STATE="failed: deploy run $RUN_ID failed again ($(paste -sd, "$RUN/deploy-$RUN_ID-failed-steps.txt" 2>/dev/null)); code is pushed but not live. Log: $RUN/deploy-$RUN_ID-failed.log"
-      deploy_fail "deploy run $RUN_ID failed again; code is pushed but not live"
+      DEPLOY_STATE="failed: $RUN_NOUN $RUN_ID failed again ($(paste -sd, "$RUN/deploy-$RUN_ID-failed-steps.txt" 2>/dev/null)); code is pushed but not live. Log: $RUN/deploy-$RUN_ID-failed.log"
+      deploy_fail "$RUN_NOUN $RUN_ID failed again; code is pushed but not live"
       return 1
     fi
   done
@@ -1925,6 +1779,5 @@ fi
 
 deploy_once final
 notify "$APP_TITLE is live" "$LIVE_URL · $(kim_checks) Kim checks queued in docs/PROGRESS.md"
-WORKTREE_REMOVE=1
 PHASE='done'
 exit 0

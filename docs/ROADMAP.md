@@ -147,7 +147,8 @@ M1 delivers the thinnest playable game: a Screen and phones in a room, the cross
   - Depends: F60
   - Done when:
     - `hub/case-studies/pinpoint.md` in the portfolio repo, in the shape of the other case studies, passing `hub/scripts/case-study/policy.mjs`
-    - Pinpoint's entry in `../hub/src/spokes.ts`, its crop in `../hub/public/crops/` (900 × 600, `.png` and `.avif`), the `../.github/workflows/deploy-hub.yml` paths line, and anything else `../hub/README.md` lists for a new spoke; the hub's own checks pass
+    - Pinpoint's entry in `hub/src/spokes.ts`, its crop in `hub/public/crops/` (900 × 600, `.png` and `.avif`), and anything else `hub/README.md` lists for a new spoke, all in the portfolio repo; the hub's own checks pass
+    - Outside this repo: Kim does it by hand in `kim-nejudne/portfolio`; the autopilot never builds it
     - Kim check: the crop and the case study read well on the live hub
   - Gate: Kim approves adding Pinpoint to the public hub
 
@@ -157,7 +158,7 @@ M1 delivers the thinnest playable game: a Screen and phones in a room, the cross
 
 ## Backlog
 
-- Run `npm run e2e` in CI: a job in `../.github/workflows/ci.yml` (a root file F58 may not touch) with `npx playwright install --with-deps chromium` (F58 review).
+- Run `npm run e2e` in CI: a job in `.github/workflows/ci.yml` with `npx playwright install --with-deps chromium` (F58 review).
 - Sounds: in a full room, cap or thin the reveal's thuds (12 pins 60 ms apart overlap), and fade the flap clatter out over ~40 ms instead of a hard stop (F56 ui review; the F56 Kim check listens for both).
 - Idle-crosshair mitigation (spec review finding 1, kept as written by Kim on 2026-11-07): score an unlocked crosshair only if the map moved.
 - State and province borders and lakes in the fallback tiles.
