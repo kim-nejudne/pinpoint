@@ -115,6 +115,7 @@ export const clientEventSchemas = {
   'player:practice': latLngSchema,
   'player:aim': latLngSchema,
   'player:lockIn': latLngSchema,
+  'player:ready': emptySchema,
   'vip:settings': gameSettingsSchema.partial(),
   'vip:start': emptySchema,
   'vip:next': emptySchema,

@@ -55,6 +55,8 @@ function view({
     region: null,
     round: null,
     myResult: null,
+    readyIds: null,
+    notReady: null,
     final: null,
     vip: { categories, screenCount, players: [me], controls: ['start', 'kick'] },
   } satisfies PlayerView;

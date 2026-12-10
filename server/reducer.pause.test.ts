@@ -5,7 +5,6 @@ import {
   GRACE_MS,
   INTRO_MS,
   RESUME_COUNTDOWN_MS,
-  SCOREBOARD_MS,
   SCREEN_AWAY_MS,
   VIP_AWAY_MS,
 } from '#shared/constants.js';
@@ -243,17 +242,20 @@ describe('vip:pause in the other timed phases', () => {
     expect(fire(next.room, r.effects, 'revealDone').room.phase).toBe('SCOREBOARD');
   });
 
-  it('SCOREBOARD holds the board', () => {
+  it('SCOREBOARD holds the board, and Ready is refused until the resume', () => {
     const rv = reveal();
     const sb = fire(rv.room, rv.effects, 'revealDone');
     expect(sb.room.phase).toBe('SCOREBOARD');
-    const at = scheduled(sb.effects, 'scoreboardDone').at - SCOREBOARD_MS;
+    const at = scheduled(rv.effects, 'revealDone').at;
     const p = step(sb.room, pause(), at + 2000);
-    expect(p.room.paused!.remainingMs).toEqual({ scoreboardDone: SCOREBOARD_MS - 2000 });
-    expect(fire(p.room, sb.effects, 'scoreboardDone').room.phase).toBe('SCOREBOARD');
+    expect(p.room.paused!.remainingMs).toEqual({});
+    const ready = (n: number): Action => ({ type: 'player:ready', by: idOf(n) });
+    expect(reduce(p.room, ready(2), at + 3000).error).toBe(ERRORS.paused);
     const r = resumeAll(p.room, at + 30_000);
-    expect(scheduled(r.effects, 'scoreboardDone').at).toBe(r.go + SCOREBOARD_MS - 2000);
-    const next = fire(r.room, r.effects, 'scoreboardDone');
+    expect(r.room.phase).toBe('SCOREBOARD');
+    const one = step(r.room, ready(1), r.go + 100);
+    const all = step(one.room, ready(2), r.go + 200);
+    const next = fire(all.room, all.effects, 'allReady');
     expect(next.room.phase).toBe('INTRO');
     expect(next.room.game!.current!.number).toBe(2);
   });

@@ -257,6 +257,13 @@ class Game {
     return this.act({ type: 'vip:start', by: idOf(1), category: secretCategory() });
   }
 
+  /** SCOREBOARD → the next INTRO: every player presses Ready and `allReady` fires. */
+  readyAll(): this {
+    for (const by of Object.keys(this.room.players))
+      if (!this.room.game!.readyIds.includes(by)) this.act({ type: 'player:ready', by });
+    return this.fire('allReady');
+  }
+
   views(): View[] {
     return [
       toView(this.room, 'screen', undefined, GAME_CTX),
@@ -534,13 +541,20 @@ describe('game views', () => {
     expect(screen.standings?.[0]).toMatchObject({ roundPoints: 1000, total: 1000 });
     // SCOREBOARD has the last round (now revealed) on the round header.
     expect(screen.round?.number).toBe(1);
+    // Both views carry who pressed Ready, in SCOREBOARD only.
+    expect(screen.readyIds).toEqual([]);
+    game.act({ type: 'player:ready', by: idOf(2) });
+    for (const view of game.views()) expect(view.readyIds).toEqual([idOf(2)]);
+    expect(toView(game.room, 'player', idOf(2), GAME_CTX).notReady).toEqual([EMOJI[1]]);
 
-    game.fire('scoreboardDone').fire('introDone');
+    game.readyAll().fire('introDone');
     game
       .act({ type: 'player:lockIn', by: idOf(1), lat: 29, lng: -81 })
       .act({ type: 'player:lockIn', by: idOf(2), ...TARGET })
       .fire('allLocked');
     expect(toView(game.room, 'screen', undefined, GAME_CTX).standings).toBeNull();
+    for (const view of game.views()) expect(view.readyIds).toBeNull();
+    expect(toView(game.room, 'player', idOf(2), GAME_CTX).notReady).toBeNull();
     game.fire('revealDone');
     screen = toView(game.room, 'screen', undefined, GAME_CTX);
     const rows = screen.standings!;
@@ -552,7 +566,7 @@ describe('game views', () => {
     );
 
     for (let n = 3; n <= 5; n++) {
-      game.fire('scoreboardDone').fire('introDone').fire('guessUp').fire('revealDone');
+      game.readyAll().fire('introDone').fire('guessUp').fire('revealDone');
     }
     expect(game.room.phase).toBe('FINAL');
     screen = toView(game.room, 'screen', undefined, GAME_CTX);
@@ -579,7 +593,7 @@ describe('finale views', () => {
   function finale(): Game {
     const game = new Game('name', 4).start();
     for (let n = 1; n <= 5; n++) {
-      if (n > 1) game.fire('scoreboardDone');
+      if (n > 1) game.readyAll();
       game
         .fire('introDone')
         .act({ type: 'player:lockIn', by: idOf(1), ...TARGET })

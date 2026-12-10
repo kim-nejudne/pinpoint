@@ -164,6 +164,7 @@ export interface Game {
   played: Round[]; // revealed rounds, in order
   current: Round | null;
   photoTokens: Record<string, { photoId: string; revealed: boolean }>; // this game's tokens
+  readyIds: string[]; // players who pressed Ready on this scoreboard; cleared on entering SCOREBOARD
 }
 
 export type PauseReason = 'vip' | 'screenAway';
@@ -334,6 +335,7 @@ export interface ScreenView {
     revealedCount: number;
   } | null;
   standings: StandingRow[] | null; // SCOREBOARD and FINAL
+  readyIds: string[] | null; // SCOREBOARD: players who pressed Ready
   final: FinalView | null;
 }
 
@@ -547,6 +549,9 @@ export interface PlayerView {
       })
     | null;
   myResult: MyResult | null; // only once revealedCount is past the viewer's reveal index
+  readyIds: string[] | null; // SCOREBOARD: players who pressed Ready
+  /** SCOREBOARD: emoji of connected players not yet Ready, for "Ready · waiting for". */
+  notReady: string[] | null;
   /** FINAL with a played round: the viewer's own pass and only the awards they won. */
   final: { pass: FinalPass; awards: Award[] } | null;
   vip: {

@@ -113,7 +113,8 @@ export const GRACE_MS = 300;
 /** The last 5 s of guessing: the timer turns `--delayed` and the gate label reads "Final call". */
 export const FINAL_CALL_MS = 5000;
 export const ALL_LOCKED_MS = 1000;
-export const SCOREBOARD_MS = 6000;
+/** The scoreboard opens the next round this long after the last connected player presses Ready. */
+export const ALL_READY_MS = 1000;
 export const SCREEN_AWAY_MS = 3000;
 export const VIP_AWAY_MS = 60_000;
 export const RESUME_COUNTDOWN_MS = 3000;

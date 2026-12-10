@@ -147,6 +147,10 @@ test('a 5-round Name game reaches the finale with no target before its reveal', 
         timeout: 30_000,
       });
     }
+    // Between rounds the board waits until every phone presses Ready (F62).
+    if (round < ROUNDS)
+      for (const p of phones)
+        await p.page.getByRole('button', { name: 'Ready' }).click({ timeout: 60_000 });
   }
 
   await expect(screen.getByRole('list', { name: 'Podium' })).toBeVisible({ timeout: 60_000 });

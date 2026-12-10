@@ -64,7 +64,7 @@ function PlayPhase({ view, socket }: { view: PlayerView; socket: GameSocket | nu
   const { phase, round, me } = view;
 
   if (phase === 'FINAL') return <FinalCard view={view} />;
-  if (me.waiting || !round) return <WaitingCard view={view} round={round} />;
+  if (me.waiting || !round) return <WaitingCard view={view} round={round} socket={socket} />;
   if (phase === 'INTRO' || phase === 'GUESSING') {
     if (round.myLock) {
       const zoom = locked?.round === round.number ? locked.zoom : null;
@@ -81,7 +81,7 @@ function PlayPhase({ view, socket }: { view: PlayerView; socket: GameSocket | nu
       />
     );
   }
-  return <ResultCard view={view} round={round} />;
+  return <ResultCard view={view} round={round} socket={socket} />;
 }
 
 /**
@@ -437,7 +437,15 @@ function MiniMap({
  * REVEAL and SCOREBOARD: face down until the view carries the player's own row (the Screen has
  * reached them), then their result; on the scoreboard the rank and the next round.
  */
-function ResultCard({ view, round }: { view: PlayerView; round: Round }) {
+function ResultCard({
+  view,
+  round,
+  socket,
+}: {
+  view: PlayerView;
+  round: Round;
+  socket: GameSocket | null;
+}) {
   const result = view.myResult;
   const scoreboard = view.phase === 'SCOREBOARD';
   let card: ReactNode = null;
@@ -453,6 +461,7 @@ function ResultCard({ view, round }: { view: PlayerView; round: Round }) {
           Next: Round {round.number + 1} of {round.total}
         </p>
       )}
+      {scoreboard && <ReadyButton view={view} socket={socket} />}
     </main>
   );
 }
@@ -532,8 +541,73 @@ function ResultPass({ view, result }: { view: PlayerView; result: MyResult }) {
   );
 }
 
+/**
+ * SCOREBOARD: the full-width Ready button; once tapped, who the board is still waiting for
+ * (spec amendment, DECISIONS "Ready before the next round"). Disabled while paused.
+ */
+function ReadyButton({ view, socket }: { view: PlayerView; socket: GameSocket | null }) {
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (view.readyIds?.includes(view.me.id)) {
+    const waiting = view.notReady ?? [];
+    return (
+      <p
+        role="status"
+        className="board-face flex min-h-16 w-full flex-wrap items-center justify-center gap-x-3 rounded-button border border-line px-4 py-2 text-xl text-amber"
+      >
+        {waiting.length > 0 ? (
+          <>
+            Ready · waiting for{' '}
+            <span role="img" aria-label={`${waiting.length} more`} className="text-2xl">
+              {waiting.join(' ')}
+            </span>
+          </>
+        ) : (
+          'Ready · all aboard'
+        )}
+      </p>
+    );
+  }
+  function ready() {
+    if (sending || !socket) return;
+    navigator.vibrate?.(30); // spec: Sound and haptics (absent on iOS Safari)
+    setSending(true);
+    setError(null);
+    // The view's `readyIds` then swaps the button for the waiting line.
+    socket.emit('player:ready', {}, (res) => {
+      setSending(false);
+      if (!res.ok) setError(res.error);
+    });
+  }
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <button
+        type="button"
+        onClick={ready}
+        disabled={sending || !socket || view.paused !== null}
+        className="board-face h-16 w-full rounded-button bg-amber text-2xl text-board-bg [@media(hover:hover)]:hover:brightness-110 active:scale-[0.96] disabled:opacity-50 disabled:active:scale-100"
+      >
+        {sending ? '…' : 'Ready'}
+      </button>
+      {error && (
+        <p role="alert" className="text-center text-delayed">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Joined mid-game: in from the next round's INTRO. */
-function WaitingCard({ view, round }: { view: PlayerView; round: Round | null }) {
+function WaitingCard({
+  view,
+  round,
+  socket,
+}: {
+  view: PlayerView;
+  round: Round | null;
+  socket: GameSocket | null;
+}) {
   const next = round ? round.number + 1 : null;
   const from =
     next !== null && round && next <= round.total
@@ -549,6 +623,11 @@ function WaitingCard({ view, round }: { view: PlayerView; round: Round | null })
       >
         <p>{from} You start at 0.</p>
       </BoardingPass>
+      {view.phase === 'SCOREBOARD' && (
+        <div className="mt-6">
+          <ReadyButton view={view} socket={socket} />
+        </div>
+      )}
     </main>
   );
 }

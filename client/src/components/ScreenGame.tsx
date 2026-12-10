@@ -371,11 +371,16 @@ function RailRow({
   );
 }
 
-/** SCOREBOARD: the departures board of standings. */
+/**
+ * SCOREBOARD: the departures board of standings, a READY gate label on each row whose player
+ * pressed Ready, and under it how many the next round waits for.
+ */
 export function ScreenStandings({ view }: { view: ScreenView }) {
   const byId = new Map(view.players.map((p) => [p.id, p]));
   const rows = view.standings ?? [];
   const offsets = slideOffsets(rows);
+  const ready = new Set(view.readyIds ?? []);
+  const waiting = view.players.filter((p) => p.connected && !ready.has(p.id)).length;
   return (
     <div className="flex flex-1 flex-col gap-6 px-16 pt-12 pb-8">
       <h1 className="board-face text-[40px] text-amber">
@@ -422,10 +427,23 @@ export function ScreenStandings({ view }: { view: ScreenView }) {
               >
                 {formatMovement(s.movement)}
               </span>
+              <span className="flex w-40 justify-end">
+                {ready.has(s.playerId) && (
+                  <span className="rounded-button bg-flap-bg px-3 py-1 text-[28px] text-amber">
+                    Ready
+                  </span>
+                )}
+              </span>
             </li>
           );
         })}
       </ol>
+      {view.readyIds && (
+        <SplitFlap
+          text={waiting > 0 ? `Waiting for ${waiting} to press Ready` : 'All aboard'}
+          cellClass="h-[56px] w-[40px] rounded-flap-screen text-[36px]"
+        />
+      )}
     </div>
   );
 }

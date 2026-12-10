@@ -45,6 +45,8 @@ function lobbyView(overrides: Partial<PlayerView> = {}): PlayerView {
     region: null,
     round: null,
     myResult: null,
+    readyIds: null,
+    notReady: null,
     final: null,
     vip: null,
     ...overrides,
@@ -812,6 +814,58 @@ describe('Play', () => {
       );
       expect(screen.getByRole('heading', { name: 'Missed this round · 0' })).toBeTruthy();
       expect(screen.getByText('Next: Round 4 of 10')).toBeTruthy();
+    });
+
+    describe('Ready', () => {
+      afterEach(() => {
+        delete (navigator as { vibrate?: unknown }).vibrate;
+      });
+
+      it('sends player:ready once with a 30 ms vibration, then shows who the board waits for', async () => {
+        const vibrate = vi.fn(() => true);
+        Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+        const board = (overrides: Partial<PlayerView>) =>
+          gameView('SCOREBOARD', {}, { myResult: RESULT, readyIds: [], ...overrides });
+        await inGame(board({ notReady: ['🐸', '🐼', '🦊'] }));
+        const ready = screen.getByRole('button', { name: 'Ready' });
+        expect(ready.className).toContain('h-16');
+        expect(ready.className).toContain('w-full');
+        fireEvent.click(ready);
+        fireEvent.click(ready);
+        expect(sent('player:ready')).toHaveLength(1);
+        expect(sent('player:ready')[0]!.payload).toEqual({});
+        expect(vibrate).toHaveBeenCalledExactlyOnceWith(30);
+        act(() => sent('player:ready')[0]!.ack({ ok: true }));
+
+        socket.fire('state', board({ readyIds: ['p1'], notReady: ['🐼', '🦊'] }));
+        expect(screen.queryByRole('button', { name: 'Ready' })).toBeNull();
+        expect(screen.getByRole('status').textContent).toBe('Ready · waiting for 🐼 🦊');
+        socket.fire('state', board({ readyIds: ['p1', 'p2'], notReady: ['🦊'] }));
+        expect(screen.getByRole('status').textContent).toBe('Ready · waiting for 🦊');
+      });
+
+      it('shows a refusal under the button', async () => {
+        await inGame(gameView('SCOREBOARD', {}, { myResult: RESULT, readyIds: [] }));
+        fireEvent.click(screen.getByRole('button', { name: 'Ready' }));
+        act(() => sent('player:ready')[0]!.ack({ ok: false, error: 'The game is paused' }));
+        expect(screen.getByRole('alert').textContent).toBe('The game is paused');
+      });
+
+      it('is disabled while paused', async () => {
+        const paused = { reasons: ['vip' as const], since: NOW, resumeAt: null };
+        await inGame(gameView('SCOREBOARD', {}, { paused, myResult: RESULT, readyIds: [] }));
+        const ready = screen.getByRole('button', { name: 'Ready', hidden: true });
+        expect((ready as HTMLButtonElement).disabled).toBe(true);
+      });
+
+      it("is on the waiting player's Next departure card too", async () => {
+        await inGame(
+          gameView('SCOREBOARD', { number: 4 }, { me: me({ waiting: true }), readyIds: [] }),
+        );
+        expect(screen.getByRole('heading', { name: 'Next departure' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Ready' }));
+        expect(sent('player:ready')).toHaveLength(1);
+      });
     });
 
     it('shows the waiting card to a player who joined mid-game', async () => {

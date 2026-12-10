@@ -7,6 +7,7 @@ import { io as connectClient, type Socket as ClientSocket } from 'socket.io-clie
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ALL_LOCKED_MS,
+  ALL_READY_MS,
   DEFAULT_TIMER_SECONDS,
   GAME_ENDED_ERROR,
   GRACE_MS,
@@ -648,6 +649,36 @@ describe('socket gateway: guessing', () => {
       ok: false,
       error: ERRORS.notNow,
     });
+  });
+
+  it('validates and acks player:ready, which opens the next round once everyone is ready', async () => {
+    const h = await start();
+    const { screen, players } = await guessing(h, 2);
+    const [vip, b] = players as [TestClient, TestClient];
+    expect(await b.emitWithAck('player:ready', {})).toEqual({ ok: false, error: ERRORS.notNow });
+    const bad = await b.emitWithAck('player:ready', 'now' as never);
+    expect(bad.ok === false && bad.error).toMatch(/^Invalid player:ready/);
+    await vip.emitWithAck('player:lockIn', { lat: 1, lng: 2 });
+    await b.emitWithAck('player:lockIn', { lat: 1, lng: 2 });
+    h.advance(ALL_LOCKED_MS);
+    h.timers.at(-1)!.fn(); // allLocked
+    expect(await vip.emitWithAck('vip:next', {})).toEqual({ ok: true }); // REVEAL → SCOREBOARD
+    expect(h.rooms.get(CODE)!.phase).toBe('SCOREBOARD');
+
+    const tv = latest<ScreenView>(screen);
+    expect(await b.emitWithAck('player:ready', {})).toEqual({ ok: true });
+    expect(await b.emitWithAck('player:ready', {})).toEqual({
+      ok: false,
+      error: ERRORS.alreadyReady,
+    });
+    await flush(screen);
+    expect(tv.view?.readyIds).toEqual([idOf(2)]);
+    expect(await vip.emitWithAck('player:ready', {})).toEqual({ ok: true });
+    const timer = h.timers.at(-1)!;
+    expect(timer.ms).toBe(ALL_READY_MS);
+    h.advance(ALL_READY_MS);
+    timer.fn();
+    expect(h.rooms.get(CODE)!.phase).toBe('INTRO');
   });
 });
 

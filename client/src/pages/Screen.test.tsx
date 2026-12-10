@@ -50,6 +50,7 @@ function lobbyView(players: PublicPlayer[] = [], overrides: Partial<ScreenView> 
     round: null,
     reveal: null,
     standings: null,
+    readyIds: null,
     final: null,
     ...overrides,
   };
@@ -679,6 +680,30 @@ describe('Screen game views', () => {
       false,
       false,
     ]);
+  });
+
+  it('labels ready rows READY and counts the connected players still to press Ready', () => {
+    renderScreen();
+    const standings = [
+      { playerId: 'a', rank: 1, total: 900, roundPoints: 900, movement: 0 },
+      { playerId: 'b', rank: 2, total: 500, roundPoints: 500, movement: 0 },
+      { playerId: 'c', rank: 3, total: 400, roundPoints: 400, movement: 0 },
+      { playerId: 'd', rank: 4, total: 0, roundPoints: 0, movement: 0 },
+    ];
+    const players = [MIKA, SAM, NOOR, { ...IVY, connected: false }];
+    const board = (readyIds: string[]) =>
+      gameView({ phase: 'SCOREBOARD', standings, players, readyIds });
+    const labelled = () =>
+      within(screen.getByRole('list', { name: 'Standings' }))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent!.endsWith('Ready'));
+    socket.fire('state', board(['b']));
+    expect(labelled()).toEqual([false, true, false, false]);
+    // Ivy is disconnected, so she does not hold the board.
+    expect(screen.getByLabelText('Waiting for 2 to press Ready')).toBeTruthy();
+    socket.fire('state', board(['b', 'a', 'c']));
+    expect(labelled()).toEqual([true, true, true, false]);
+    expect(screen.getByLabelText('All aboard')).toBeTruthy();
   });
 
   it('keeps a disconnected player on the board, greyed, with their score', () => {

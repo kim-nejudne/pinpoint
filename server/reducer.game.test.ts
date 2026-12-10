@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ALL_LOCKED_MS,
-  EMOJI,
-  GRACE_MS,
-  INTRO_MS,
-  SCOREBOARD_MS,
-  VIP_AWAY_MS,
-} from '#shared/constants.js';
+import { ALL_LOCKED_MS, EMOJI, GRACE_MS, INTRO_MS, VIP_AWAY_MS } from '#shared/constants.js';
 import { haversineKm, mercatorCentre, regionScale } from '#shared/geo.js';
 import { basePoints, closestIds } from '#shared/scoring.js';
 import type { Category, Difficulty, Place, Room } from '#shared/types.js';
@@ -371,6 +364,14 @@ function run(room: Room, effects: Effect[], timer: string) {
   return res;
 }
 
+/** SCOREBOARD: every connected player presses Ready at `at`, then `allReady` fires. */
+function readyAll(room: Room, at: number) {
+  let res: { room: Room; effects: Effect[] } = { room, effects: [] };
+  for (const p of Object.values(room.players))
+    if (p.connected) res = step(res.room, { type: 'player:ready', by: p.id }, at);
+  return run(res.room, res.effects, 'allReady');
+}
+
 const schedules = (effects: Effect[]) =>
   effects.flatMap((e) => (e.type === 'schedule' ? [{ timer: e.timer, at: e.at, k: e.k }] : []));
 
@@ -524,23 +525,14 @@ describe('REVEAL → SCOREBOARD → next round', () => {
       revealedCount: 2,
     });
     const doneAt = scheduled(reveal.effects, 'revealDone')!.at;
-    expect(done.effects).toEqual([
-      {
-        type: 'schedule',
-        at: doneAt + SCOREBOARD_MS,
-        timer: 'scoreboardDone',
-        round: 1,
-        game: 1,
-        epoch: 0,
-      },
-    ]);
+    expect(done.effects).toEqual([]); // the board waits for Ready (or the VIP's Next)
     // Totals now include round 1.
     const view = toView(room, 'screen', undefined, { now: 0, publicUrl: '', categories: [] });
     expect(view.players.find((p) => p.id === idOf(1))!.total).toBe(
       room.game!.played[0]!.results!.find((r) => r.playerId === idOf(1))!.points,
     );
 
-    const next = run(room, done.effects, 'scoreboardDone');
+    const next = readyAll(room, doneAt + 1000);
     expect(next.room.phase).toBe('INTRO');
     expect(next.room.game!.current).toMatchObject({ number: 2, level: 'easy', multiplier: 1 });
     expect(next.room.game!.usedPlaceIds).toHaveLength(2);
@@ -567,7 +559,7 @@ describe('REVEAL → SCOREBOARD → next round', () => {
       ({ room, effects } = run(room, effects, 'revealDone'));
       if (r < 5) {
         expect(room.phase).toBe('SCOREBOARD');
-        ({ room, effects } = run(room, effects, 'scoreboardDone'));
+        ({ room, effects } = readyAll(room, T0 + 100_000 * r));
       }
     }
     expect(room.phase).toBe('FINAL');
@@ -602,8 +594,8 @@ describe('vipGone across rounds', () => {
     room = dropped.room;
     room = step(room, lockIn(2), T0 + 5100).room;
     ({ room, effects } = run(room, effects, 'guessUp'));
-    ({ room, effects } = run(room, effects, 'revealDone'));
-    ({ room } = run(room, effects, 'scoreboardDone'));
+    ({ room } = run(room, effects, 'revealDone'));
+    ({ room } = readyAll(room, T0 + 100_000));
     expect(room.game!.current!.number).toBe(2);
     const gone = scheduled(dropped.effects, 'vipGone')!;
     expect(gone.at).toBe(T0 + 5000 + VIP_AWAY_MS);

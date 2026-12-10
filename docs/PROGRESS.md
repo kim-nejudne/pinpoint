@@ -56,8 +56,34 @@ Things only Kim can do: real devices, real accounts and keys, live third-party s
 - [ ] F60: open https://pinpoint.kimnejudne.dev on a laptop on the TV (**Show**) and join from four phones (two by the QR, two by the typed code). As VIP pick World, Mixed difficulty, 10 rounds, Name mode, and play to the finale without touching the laptop · each phone joins in under 15 s, the first is VIP, and the gate label shows ×1.5 on rounds 8 and 9 and ×2 on round 10; then work through the rest of the Manual acceptance checklist in `docs/spec.md` with at least one phone on mobile data
 - [ ] F60: backup restore drill. After the first night's backup (03:17), as root on the droplet run the "Restore drill" block in `pinpoint/README.md` (Data and backups) · `/api/categories` on port 3099 lists the live categories and both photo counts match; the drill container and `/tmp/pinpoint-drill` are gone afterwards
 - [ ] F60: launch categories (spec Milestones item 11). With the Anthropic key, `WIKIMEDIA_CONTACT` and the admin hash set, at https://pinpoint.kimnejudne.dev/admin generate, review and publish all three levels of World, Europe, Asia, Africa, the Americas, Oceania, United States, Japan, Scandinavia and Tuscany (30 levels, two days at the default limit of 20) · the lobby's category picker lists all ten, and "No destinations yet" is gone
+- [ ] F62: at https://pinpoint.kimnejudne.dev open **Show** on the laptop on the TV and join from three real phones (an Android one for the buzz), start a 5-round game and let round 1 reveal · each phone shows a full-width amber **Ready** under its pass with "Next: Round 2 of 5", and the TV board shows "WAITING FOR 3 TO PRESS READY" and does not move on; tap Ready on one phone · a short buzz on Android (none on iPhone), the button becomes "Ready · waiting for" and the other two emoji, the TV row gets a READY label and the line reads 2; tap the other two · "ALL ABOARD" and round 2 opens about a second after the last tap. Next round, as VIP press Next in the ★ drawer with nobody ready · round 3 opens at once; pause on the scoreboard · Ready is disabled until the 3-2-1 ends. The READY label and the line read from about 5 m
 
 <!-- entries below, newest first -->
+
+## F62 — Ready before the next round (2026-12-11)
+**What changed:**
+- `server/reducer.ts`: SCOREBOARD no longer schedules `scoreboardDone` (gone, with `SCOREBOARD_MS`). `player:ready` adds the sender to `game.readyIds` (refused outside SCOREBOARD "You can't do that now", while paused "The game is paused", twice "You already pressed Ready"); entering SCOREBOARD clears it. When every connected player (waiting ones included) is ready, `allReady` is scheduled in `ALL_READY_MS` 1000 ms, also when that turns true through a disconnect, leave, kick or a ready player's reconnect (`watchGates`); on firing it re-checks and must be the newest one, then opens the next round. It is a phase timer, so a pause holds it. `vip:next` still opens the round at once.
+- `shared/`: `ALL_READY_MS`, `Game.readyIds`, `player:ready` (empty schema), `readyIds` on both views and `notReady` (emoji of connected players not yet ready) on the PlayerView, SCOREBOARD only.
+- `server/sockets.ts`: `player:ready` handler. `server/devBots.ts`: bots press Ready 1–3 s into each scoreboard.
+- Phone (`PlayGame.tsx`): full-width 64 px amber **Ready** on the scoreboard and on a waiting player's Next departure card; 30 ms vibration on tap; then "Ready · waiting for" + emoji ("Ready · all aboard" when none); disabled while paused.
+- Screen (`ScreenGame.tsx`): a READY label at the end of each ready row, and "Waiting for N to press Ready" / "All aboard" in flaps under the board.
+- `e2e/game.spec.ts`: every phone presses Ready between rounds.
+
+**Decisions:** DECISIONS 70 (plus a Role views line in the proposed spec changes for `notReady`).
+
+**New dependencies:** none.
+
+**Tests:** new `server/reducer.ready.test.ts` (Ready, double Ready, refusals, allReady via last tap, disconnect, leave, kick and a ready player's reconnect, reconnect before it fires holds, nobody connected holds, VIP Next override, pause holds and resume restarts, cleared per board, last round still REVEAL → FINAL); `sockets.test.ts` (`player:ready` validated, acked, opens the round); `views.test.ts` (`readyIds`/`notReady` in SCOREBOARD only; the leak test unchanged); `Play.test.tsx` (button, one send with 30 ms buzz, waiting line, refusal, disabled while paused, waiting card); `Screen.test.tsx` (READY labels, the count and "All aboard"); `devBots.test.ts` (bots ready 1–3 s in). Older tests that fired `scoreboardDone` now press Ready (or fire `allReady`) instead. `npm run format:check`, `lint`, `typecheck`, `test` (884) and `build` pass; `npm run e2e` passes (5-round game, Ready between rounds).
+
+**Reviews:**
+- spec-checker: FAIL on paperwork only (DECISIONS row, this entry); both added.
+- secrecy-reviewer: PASS, no Must-fix (`readyIds`/`notReady` carry ids and emoji only, SCOREBOARD only).
+- game-rules-reviewer: PASS WITH FIXES, applied: a ready player's reconnect schedules `allReady`; a superseded `allReady` is ignored.
+- ui-reviewer: PASS WITH FIXES, applied: "…" while sending, the waiting line wraps. Not applied: a "Paused" line under the disabled button (the paused overlay already covers the card with its reason); moving focus to the waiting line after the tap.
+- playtest (3 phones + Screen): all 7 steps pass (hold, each tap, allReady, VIP Next, pause, to the finale); the run's only console error is the dev server's unrendered fallback tiles and favicon 404s, not F62.
+
+**How to try it:** `npm run dev`, open http://localhost:5180, **Show**, join from two browser windows (or `/dev/bots/<CODE>` for bots), play a round · the board waits until everyone presses Ready.
+
 
 ## B01 — Generation fails while Wikidata lags (2026-11-08)
 **What changed:**

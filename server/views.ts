@@ -243,6 +243,7 @@ export function toView(
     paused: pausedView(room),
     rematchAt: room.rematchAt,
     region: regionView(room),
+    readyIds: room.phase === 'SCOREBOARD' && room.game ? [...room.game.readyIds] : null,
   };
 
   if (role === 'screen') {
@@ -299,6 +300,14 @@ export function toView(
           : [],
     },
     myResult: myResult(room, round, me),
+    // SPEC-QUESTION: DECISIONS 70 (the phone's "waiting for" emoji ride along, as stillGuessing's)
+    notReady:
+      room.phase === 'SCOREBOARD' && room.game
+        ? Object.values(room.players)
+            .filter((p) => p.connected && !room.game!.readyIds.includes(p.id))
+            .sort((x, y) => x.joinedAt - y.joinedAt)
+            .map((p) => p.emoji)
+        : null,
     // SPEC-QUESTION: Role views lists no finale for the PlayerView; Player view item 9 shows the
     // player's own pass and awards, so only those ride along (DECISIONS 36).
     final: final && {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMOJI, INTRO_MS, SCOREBOARD_MS, VIP_AWAY_MS } from '#shared/constants.js';
+import { EMOJI, INTRO_MS, VIP_AWAY_MS } from '#shared/constants.js';
 import type { Category, Difficulty, GameSettings, Place, Room } from '#shared/types.js';
 import { type Action, type Effect, ERRORS, playerIdentity, reduce } from './reducer.js';
 import { createRoom } from './roomStore.js';
@@ -20,6 +20,7 @@ const next = (n = 1): Action => ({ type: 'vip:next', by: idOf(n) });
 const skip = (n = 1): Action => ({ type: 'vip:skipRound', by: idOf(n) });
 const end = (n = 1): Action => ({ type: 'vip:end', by: idOf(n) });
 const pause = (n = 1): Action => ({ type: 'vip:pause', by: idOf(n) });
+const ready = (n: number): Action => ({ type: 'player:ready', by: idOf(n) });
 const lockIn = (n: number): Action => ({ type: 'player:lockIn', by: idOf(n), lat: 35, lng: 139 });
 
 function category(): Category {
@@ -124,7 +125,7 @@ describe('vip:next', () => {
     expect(played[0]!.revealStage).toBe('done');
     expect(played[0]!.revealedCount).toBe(2);
     expect(played[0]!.results!.every((x) => x.points > 0)).toBe(true);
-    expect(scheduled(n.effects, 'scoreboardDone').at).toBe(at + SCOREBOARD_MS);
+    expect(n.effects).toEqual([]); // the board waits for Ready
     // The reveal's own timers, still in flight, change nothing.
     for (const t of ['revealTarget', 'revealStep', 'revealDone'])
       expect(fire(n.room, r.effects, t).room).toEqual(n.room);
@@ -144,13 +145,15 @@ describe('vip:next', () => {
     expect(f.room.game!.played).toHaveLength(5);
   });
 
-  it('SCOREBOARD → INTRO of the next round; the stale scoreboardDone is ignored', () => {
-    const s = scoreboard();
+  it('SCOREBOARD → INTRO of the next round; a pending allReady is ignored', () => {
+    let s = scoreboard();
+    s = step(s.room, ready(1), T0 + 49_000);
+    s = step(s.room, ready(2), T0 + 49_500);
     const n = step(s.room, next(), T0 + 50_000);
     expect(n.room.phase).toBe('INTRO');
     expect(n.room.game!.current!.number).toBe(2);
     expect(scheduled(n.effects, 'introDone').at).toBe(T0 + 50_000 + INTRO_MS);
-    expect(fire(n.room, s.effects, 'scoreboardDone').room).toEqual(n.room);
+    expect(fire(n.room, s.effects, 'allReady').room).toEqual(n.room);
   });
 
   it('is refused while paused, in other phases and from a non-VIP', () => {
@@ -261,12 +264,14 @@ describe('vip:end', () => {
     expect(e.effects).toEqual([]);
   });
 
-  it('SCOREBOARD: FINAL, and the scoreboardDone in flight is ignored', () => {
-    const s = scoreboard();
+  it('SCOREBOARD: FINAL, and the allReady in flight is ignored', () => {
+    let s = scoreboard();
+    s = step(s.room, ready(1), T0 + 49_000);
+    s = step(s.room, ready(2), T0 + 49_500);
     const e = step(s.room, end(), T0 + 50_000);
     expect(e.room.phase).toBe('FINAL');
     expect(e.room.game!.played).toHaveLength(1);
-    expect(fire(e.room, s.effects, 'scoreboardDone').room).toEqual(e.room);
+    expect(fire(e.room, s.effects, 'allReady').room).toEqual(e.room);
   });
 
   it('works while paused, and lifts the pause', () => {

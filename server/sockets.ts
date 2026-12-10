@@ -331,6 +331,11 @@ export function attachSockets(
       ),
     );
 
+    // A second Ready is the reducer's refusal, so it needs no rate limit of its own.
+    handle(socket, 'player:ready', () =>
+      asPlayer((code, by) => dispatch(code, { type: 'player:ready', by })),
+    );
+
     for (const type of ['vip:start', 'vip:rematch'] as const)
       handle(socket, type, () =>
         asVip((code, by) =>

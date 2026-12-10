@@ -11,6 +11,9 @@ type BotSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 // SPEC-QUESTION: DECISIONS 34 (uniform in the region box, lock-in timing)
 /** Bots lock in by this share of the time left, so a slow round trip still beats the timer. */
 const LOCK_BY = 0.9;
+// SPEC-QUESTION: DECISIONS 70 (bots press Ready 1–3 s into each scoreboard)
+const READY_MIN_MS = 1000;
+const READY_SPREAD_MS = 2000;
 
 export interface BotIdentity {
   name: string;
@@ -57,8 +60,9 @@ export interface Bots {
 
 /**
  * Joins one Socket.IO player per identity. In each GUESSING round a bot aims at a random point
- * of the game's region and locks in there at a random moment before the timer. The server
- * disconnects it on a kick or when the room closes; it stays through rematches.
+ * of the game's region and locks in there at a random moment before the timer; on each scoreboard
+ * it presses Ready 1–3 s in. The server disconnects it on a kick or when the room closes; it stays
+ * through rematches.
  */
 export async function spawnBots({
   url,
@@ -77,9 +81,26 @@ export async function spawnBots({
       reconnection: false, // a restarted server has lost the room anyway
     });
     let plannedRound: number | null = null;
+    let readyRound: number | null = null; // the scoreboard (after this round) a Ready is planned for
     socket.on('state', (view) => {
       if (view.role !== 'player') return;
       const v: PlayerView = view;
+      if (v.phase !== 'SCOREBOARD') readyRound = null;
+      else if (v.round && !v.paused && !v.readyIds?.includes(v.me.id)) {
+        const n = v.round.number;
+        if (readyRound === n) return;
+        readyRound = n;
+        setTimer(
+          () => {
+            // Refused (paused meanwhile, say): plan again on the next SCOREBOARD state.
+            void socket.emitWithAck('player:ready', {}).then((ack) => {
+              if (!ack.ok && readyRound === n) readyRound = null;
+            });
+          },
+          READY_MIN_MS + Math.round(random() * READY_SPREAD_MS),
+        );
+        return;
+      }
       if (v.phase !== 'GUESSING' || !v.round || !v.region || v.paused || v.me.waiting) {
         if (v.phase !== 'GUESSING') plannedRound = null;
         return;

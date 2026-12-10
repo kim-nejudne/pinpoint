@@ -6,6 +6,7 @@
 import { createHash, createHmac } from 'node:crypto';
 import {
   ALL_LOCKED_MS,
+  ALL_READY_MS,
   GRACE_MS,
   INTRO_MS,
   KICKED_ERROR,
@@ -18,7 +19,6 @@ import {
   REVEAL_DONE_AFTER_MS,
   REVEAL_FIRST_STEP_MS,
   REVEAL_TARGET_MS,
-  SCOREBOARD_MS,
   SCREEN_AWAY_MS,
   VIP_AWAY_MS,
 } from '#shared/constants.js';
@@ -52,7 +52,7 @@ export type TimerName =
   | 'revealTarget'
   | 'revealStep'
   | 'revealDone'
-  | 'scoreboardDone'
+  | 'allReady'
   | 'screenGone'
   | 'vipGone'
   | 'resumeGo'
@@ -96,6 +96,7 @@ export type Action =
     }
   | { type: 'player:aim'; by: string; lat: number; lng: number }
   | { type: 'player:lockIn'; by: string; lat: number; lng: number }
+  | { type: 'player:ready'; by: string }
   | { type: 'screen:join' }
   | { type: 'screen:leave' }
   /**
@@ -122,6 +123,7 @@ export interface ReduceResult {
 // SPEC-QUESTION: DECISIONS 28 (notTimed, notPaused)
 // SPEC-QUESTION: DECISIONS 29 (notNow)
 // SPEC-QUESTION: DECISIONS 31 (roundsPlayed)
+// SPEC-QUESTION: DECISIONS 70 (alreadyReady)
 export const ERRORS = {
   full: `This game is full (${MAX_PLAYERS} players)`,
   kicked: KICKED_ERROR,
@@ -145,6 +147,7 @@ export const ERRORS = {
   notPaused: 'The game is not paused',
   notNow: "You can't do that now",
   roundsPlayed: 'That many rounds are already played',
+  alreadyReady: 'You already pressed Ready',
 } as const;
 
 /** The public id (first 16 chars of base64url SHA-256 of code + key) and the stored key hash. */
@@ -174,7 +177,7 @@ const PHASE_TIMERS: readonly TimerName[] = [
   'revealTarget',
   'revealStep',
   'revealDone',
-  'scoreboardDone',
+  'allReady',
 ];
 
 export function reduce(room: Room, action: Action, now: number): ReduceResult {
@@ -247,7 +250,7 @@ function apply(d: Room, a: Action, now: number, fx: Effect[]): string | undefine
       if (a.by !== d.vipId) return ERRORS.notVip;
       if (d.phase !== 'REVEAL' && d.phase !== 'SCOREBOARD') return ERRORS.notNow;
       if (d.paused) return ERRORS.paused;
-      if (d.phase === 'REVEAL') endReveal(d, now, fx);
+      if (d.phase === 'REVEAL') endReveal(d);
       else return openRound(d, d.game!.played.at(-1)!.number + 1, now, fx);
       return undefined;
     case 'vip:skipRound': {
@@ -264,7 +267,7 @@ function apply(d: Room, a: Action, now: number, fx: Effect[]): string | undefine
       if (!TIMED_PHASES.includes(d.phase)) return ERRORS.notNow;
       d.paused = null; // FINAL has no clock to hold
       d.screenAwayUntil = null;
-      if (d.phase === 'REVEAL') endReveal(d, now, fx, true);
+      if (d.phase === 'REVEAL') endReveal(d, true);
       else {
         d.game!.current = null; // an unrevealed round is voided
         enterPhase(d, 'FINAL');
@@ -315,6 +318,17 @@ function apply(d: Room, a: Action, now: number, fx: Effect[]): string | undefine
       fx.push({ type: 'fx', to: 'screens', fx: { kind: 'lockedIn', playerId: a.by } });
       // The sender is connected and was not locked, so all were not locked before this.
       if (allLocked(d)) schedule(d, 'allLocked', now + ALL_LOCKED_MS, now, fx);
+      return undefined;
+    }
+    case 'player:ready': {
+      if (!d.players[a.by]) return ERRORS.notInGame;
+      if (d.phase !== 'SCOREBOARD') return ERRORS.notNow;
+      if (d.paused) return ERRORS.paused;
+      const { readyIds } = d.game!;
+      if (readyIds.includes(a.by)) return ERRORS.alreadyReady; // Ready is final for this board
+      const settle = watchGates(d, now, fx);
+      readyIds.push(a.by);
+      settle();
       return undefined;
     }
     case 'screen:join':
@@ -412,10 +426,10 @@ function connection(
     return undefined;
   }
   if (!player.connected) return undefined;
-  const wasAllLocked = allLocked(d);
+  const settle = watchGates(d, now, fx);
   player.connected = false;
   player.connectedSince = null;
-  if (!wasAllLocked && allLocked(d)) schedule(d, 'allLocked', now + ALL_LOCKED_MS, now, fx);
+  settle();
   if (player.id === d.vipId) {
     d.vipAwayUntil = now + VIP_AWAY_MS;
     schedule(d, 'vipGone', d.vipAwayUntil, now, fx);
@@ -429,6 +443,8 @@ function connect(d: Room, player: Player, now: number, fx: Effect[], isNew = fal
   // `vipGone` has not fired yet, so a late VIP returns as an ordinary player.
   const vipGone =
     d.vipId === null || !d.players[d.vipId] || (d.vipAwayUntil !== null && now >= d.vipAwayUntil);
+  // A ready player returning to a board nobody else is on closes it (DECISIONS 70).
+  const wasAllReady = allReady(d);
   if (!player.connected) {
     player.connected = true;
     player.connectedSince = now;
@@ -440,6 +456,7 @@ function connect(d: Room, player: Player, now: number, fx: Effect[], isNew = fal
     !round.everConnected.includes(player.id)
   )
     round.everConnected.push(player.id);
+  if (!wasAllReady && allReady(d)) schedule(d, 'allReady', now + ALL_READY_MS, now, fx);
   if (vipGone) succeed(d, fx, isNew ? player.id : undefined);
   else if (player.id === d.vipId) d.vipAwayUntil = null;
 }
@@ -470,7 +487,7 @@ function succeed(d: Room, fx: Effect[], quietId?: string): void {
 
 /** Kick and leave: the player and every round row of theirs go (spec: Kick, Edge cases). */
 function removePlayer(d: Room, playerId: string, now: number, fx: Effect[]): void {
-  const wasAllLocked = allLocked(d);
+  const settle = watchGates(d, now, fx);
   delete d.players[playerId];
   if (d.game) {
     for (const round of [...d.game.played, ...(d.game.current ? [d.game.current] : [])]) {
@@ -481,7 +498,8 @@ function removePlayer(d: Room, playerId: string, now: number, fx: Effect[]): voi
       if (round.results) round.results = round.results.filter((r) => r.playerId !== playerId);
     }
   }
-  if (!wasAllLocked && allLocked(d)) schedule(d, 'allLocked', now + ALL_LOCKED_MS, now, fx);
+  if (d.game) d.game.readyIds = d.game.readyIds.filter((id) => id !== playerId);
+  settle();
   if (playerId === d.vipId) succeed(d, fx);
 }
 
@@ -494,6 +512,30 @@ function allLocked(d: Room): boolean {
   if (d.phase !== 'GUESSING' || !round) return false;
   const connected = round.participants.filter((id) => d.players[id]?.connected);
   return connected.length > 0 && connected.every((id) => round.locks[id]);
+}
+
+/**
+ * SCOREBOARD with at least one connected player, and every connected player (waiting ones
+ * included: they play the next round) pressed Ready.
+ */
+// SPEC-QUESTION: DECISIONS 70 (with nobody connected the board holds)
+function allReady(d: Room): boolean {
+  if (d.phase !== 'SCOREBOARD' || !d.game) return false;
+  const connected = Object.values(d.players).filter((p) => p.connected);
+  return connected.length > 0 && connected.every((p) => d.game!.readyIds.includes(p.id));
+}
+
+/**
+ * Call before a change that may close a gate (a lock-in or Ready, a disconnect, leave or kick);
+ * the returned function, called after it, schedules `allLocked` / `allReady` when it turned true.
+ */
+function watchGates(d: Room, now: number, fx: Effect[]): () => void {
+  const locked = allLocked(d);
+  const ready = allReady(d);
+  return () => {
+    if (!locked && allLocked(d)) schedule(d, 'allLocked', now + ALL_LOCKED_MS, now, fx);
+    if (!ready && allReady(d)) schedule(d, 'allReady', now + ALL_READY_MS, now, fx);
+  };
 }
 
 function start(
@@ -610,6 +652,7 @@ function newGame(
     played: [],
     current: null,
     photoTokens: {},
+    readyIds: [],
   };
 }
 
@@ -726,9 +769,12 @@ function timer(
       return undefined;
     }
     case 'REVEAL revealDone':
-      endReveal(d, now, fx);
+      endReveal(d);
       return undefined;
-    case 'SCOREBOARD scoreboardDone':
+    case 'SCOREBOARD allReady':
+      // Only the newest one counts (a board reopened and closed again re-schedules it), and a
+      // reconnect or a new joiner since it was scheduled may have reopened the board.
+      if (a.at !== d.phaseTimers['allReady'] || !allReady(d)) return undefined;
       return openRound(d, d.game!.played.at(-1)!.number + 1, now, fx);
     case 'FINAL rematchGo':
       if (a.at !== d.rematchAt) return undefined; // cancelled (or another countdown)
@@ -786,7 +832,7 @@ function startReveal(d: Room, now: number, fx: Effect[]): void {
  * REVEAL ends (its timer, `vip:next`, or `vip:end` with `final`): the round is played (totals
  * count it) with every row revealed, then SCOREBOARD, or FINAL after the last.
  */
-function endReveal(d: Room, now: number, fx: Effect[], final = false): void {
+function endReveal(d: Room, final = false): void {
   const game = d.game!;
   const round = game.current!;
   round.revealStage = 'done';
@@ -797,8 +843,9 @@ function endReveal(d: Room, now: number, fx: Effect[], final = false): void {
     enterPhase(d, 'FINAL');
     return;
   }
+  // The board waits for every connected player's Ready (allReady) or the VIP's Next.
+  game.readyIds = [];
   enterPhase(d, 'SCOREBOARD');
-  schedule(d, 'scoreboardDone', now + SCOREBOARD_MS, now, fx);
 }
 
 /** A new phase starts with none of the old phase's timers pending (nor held by a pause). */
@@ -819,7 +866,7 @@ function addReason(d: Room, reason: PauseReason, now: number, fx: Effect[]): voi
     return;
   }
   // Fired timers stay in `phaseTimers` and come back with 0 left, so every phase timer must be
-  // safe to fire twice (the reveal steps take the max, allLocked re-checks, the rest change phase).
+  // safe to fire twice (the reveal steps take the max, allLocked and allReady re-check, the rest change phase).
   const remainingMs = Object.fromEntries(
     Object.entries(d.phaseTimers).map(([key, at]) => [key, Math.max(0, at - now)]),
   );

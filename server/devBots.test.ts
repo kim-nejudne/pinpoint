@@ -4,7 +4,7 @@ import { io as connectClient, type Socket as ClientSocket } from 'socket.io-clie
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TIMER_SECONDS, EMOJI, MAX_PLAYERS } from '#shared/constants.js';
 import type { ClientToServerEvents } from '#shared/schemas.js';
-import type { ServerToClientEvents } from '#shared/types.js';
+import type { Room, ServerToClientEvents } from '#shared/types.js';
 import { loadCategoryStore } from './categoryStore.js';
 import { botIdentities, randomPointIn, spawnBots, type Bots } from './devBots.js';
 import { createApp } from './http.js';
@@ -94,15 +94,16 @@ async function start() {
     return vip;
   }
 
-  /** Fires the newest timer, after moving the clock past it, until round `n` is in GUESSING. */
-  function untilGuessing(n: number) {
-    const room = () => rooms.get(CODE)!;
-    while (!(room().phase === 'GUESSING' && room().game?.current?.number === n)) {
+  /** Fires the newest timer, after moving the clock past it, until `done` holds. */
+  function until(done: (room: Room) => boolean) {
+    while (!done(rooms.get(CODE)!)) {
       const t = timers.at(-1)!;
       now += t.ms;
       t.fn();
     }
   }
+  const untilGuessing = (n: number) =>
+    until((r) => r.phase === 'GUESSING' && r.game?.current?.number === n);
 
   /** Start, then fire the INTRO timer: round 1 is in GUESSING. */
   async function guessing(vip: TestClient) {
@@ -110,7 +111,7 @@ async function start() {
     untilGuessing(1);
   }
 
-  return { url, rooms, connect, lobby, guessing, untilGuessing };
+  return { url, rooms, connect, lobby, guessing, until, untilGuessing };
 }
 
 describe('GET /dev/bots/:code', () => {
@@ -192,11 +193,22 @@ describe('spawnBots', () => {
       expect(lock.lng).toBeLessThanOrEqual(box.east);
     }
 
-    // Round 2: the human locks in too, the round plays out, and the bots plan again.
+    // The human locks in too and the round plays out to the scoreboard, where the bots press
+    // Ready 1–3 s in; the human's Ready opens round 2, and the bots plan again.
     expect(await vip.emitWithAck('player:lockIn', { lat: 0, lng: 0 })).toEqual({ ok: true });
-    h.untilGuessing(2);
+    h.until((r) => r.phase === 'SCOREBOARD');
     await vi.waitFor(() => expect(botTimers).toHaveLength(6));
+    for (const t of botTimers.slice(3)) {
+      expect(t.ms).toBeGreaterThanOrEqual(1000);
+      expect(t.ms).toBeLessThanOrEqual(3000);
+    }
+    expect(room().game!.readyIds).toEqual([]);
     for (const t of botTimers.slice(3)) t.fn();
+    await vi.waitFor(() => expect([...room().game!.readyIds].sort()).toEqual([...botIds].sort()));
+    expect(await vip.emitWithAck('player:ready', {})).toEqual({ ok: true });
+    h.untilGuessing(2);
+    await vi.waitFor(() => expect(botTimers).toHaveLength(9));
+    for (const t of botTimers.slice(6)) t.fn();
     await vi.waitFor(() =>
       expect(Object.keys(room().game!.current!.locks).sort()).toEqual(botIds.sort()),
     );
