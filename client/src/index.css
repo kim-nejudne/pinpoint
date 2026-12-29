@@ -220,12 +220,17 @@ button {
   justify-content: center;
   border: 3px solid var(--amber);
   border-radius: 9999px;
+  /* A dark edge on both sides of the ring, and round the dot: amber alone is lost on land. */
+  box-shadow:
+    0 0 0 2px var(--board-bg),
+    inset 0 0 0 2px var(--board-bg);
 }
 .reveal-target::after {
   width: 6px;
   height: 6px;
   border-radius: 9999px;
   background: var(--amber);
+  box-shadow: 0 0 0 2px var(--board-bg);
   content: '';
 }
 .reveal-target::before {
@@ -245,6 +250,10 @@ button {
     opacity: 0;
     transform: scale(2.2);
   }
+}
+/* The edge under each reveal line. */
+.reveal-line-edge {
+  stroke: var(--board-bg);
 }
 /* Line draw: 400 ms linear, a dash as long as the path (pathLength 1) sliding in from the pin. */
 .reveal-line-draw {
@@ -297,7 +306,9 @@ button {
    landmarks square), red when outside the box. */
 .admin-box {
   stroke: var(--amber);
-  fill: var(--amber);
+  fill: none;
+  /* A dark edge, as the crosshair has: amber alone is faint on land and sea. */
+  filter: drop-shadow(0 0 1px var(--board-bg)) drop-shadow(0 0 1px var(--board-bg));
 }
 /* A 48 px hit area (phone tap target) around a 20 px handle. */
 .admin-handle {

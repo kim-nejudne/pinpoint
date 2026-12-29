@@ -7,7 +7,7 @@
 #   SMOKE_EXPECT_TILES=1 scripts/smoke.sh https://pinpoint.kimnejudne.dev   # CARTO key set
 #   SMOKE_EXPECT_ADMIN=1 scripts/smoke.sh …                                 # ADMIN_PASSWORD_HASH set
 #
-# Needs curl and node. The CARTO tile URL carries the key, so it is never printed.
+# Needs curl and node. CARTO's style URL carries the key, so it is never printed.
 set -euo pipefail
 
 BASE="${1:?usage: scripts/smoke.sh <base URL>}"
@@ -38,18 +38,18 @@ status=$(get "$BASE/")
 [ "$status" = 200 ] && grep -q '<div id="root">' "$TMP/body" || fail "/ did not serve the app shell ($status)"
 echo 'ok   / serves the app shell'
 
-# Never print this body: with a CARTO key its tile URL carries the key.
+# Never print this body: with a CARTO key its style URL carries the key.
 status=$(get "$BASE/api/config")
 [ "$status" = 200 ] || fail "/api/config answered $status"
 [ "$(json 'b.fallbackTiles.url')" = '/tiles/fallback/{z}/{x}/{y}.png' ] ||
   fail "/api/config has no fallback tile template"
-tiles=$(json 'b.tiles === null ? "null" : /^https:\/\/\S+$/.test(b.tiles.url) ? "set" : "bad"')
+tiles=$(json 'b.tiles === null ? "null" : /^https:\/\/basemaps\.cartocdn\.com\/gl\/voyager-nolabels-gl-style\/style\.json\?key=\S+$/.test(b.tiles.url) ? "set" : "bad"')
 if [ "${SMOKE_EXPECT_TILES:-}" = 1 ]; then
-  [ "$tiles" = set ] || fail "/api/config tiles is $tiles, expected a CARTO template"
-  echo 'ok   /api/config: fallback template, CARTO tiles set'
+  [ "$tiles" = set ] || fail "/api/config tiles is $tiles, expected CARTO's vector style"
+  echo 'ok   /api/config: fallback template, CARTO vector style set'
 else
   [ "$tiles" = set ] || [ "$tiles" = null ] || fail "/api/config tiles is malformed"
-  echo "ok   /api/config: fallback template, CARTO tiles $tiles"
+  echo "ok   /api/config: fallback template, CARTO vector style $tiles"
 fi
 
 status=$(get "$BASE/api/categories")

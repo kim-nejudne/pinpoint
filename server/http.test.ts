@@ -210,7 +210,13 @@ describe('security headers and logging', () => {
     expect(CONTENT_SECURITY_POLICY).toContain(
       "img-src 'self' https://*.basemaps.cartocdn.com https://upload.wikimedia.org data:",
     );
-    expect(CONTENT_SECURITY_POLICY).toContain("connect-src 'self'");
+    const directives = CONTENT_SECURITY_POLICY.split('; ');
+    expect(directives).toContain(
+      "connect-src 'self' https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com",
+    );
+    expect(directives).toContain("worker-src 'self'");
+    expect(directives).toContain("script-src 'self'"); // no new script host
+    expect(CONTENT_SECURITY_POLICY).not.toContain('unsafe-eval');
   });
 
   it('logs each request with every key= value redacted', async () => {
@@ -225,16 +231,16 @@ describe('security headers and logging', () => {
 });
 
 describe('GET /api/config', () => {
-  it('fills the CARTO template with the key and never logs it', async () => {
+  it("gives CARTO's label-free vector style with the key and never logs it", async () => {
     const lines: string[] = [];
     const base = await start({ cartoKey: 'sekrit-key/1', log: (line) => lines.push(line) });
     const res = await fetch(`${base}/api/config?key=sekrit-key/1`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       tiles: {
-        url: 'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png?key=sekrit-key%2F1',
+        url: 'https://basemaps.cartocdn.com/gl/voyager-nolabels-gl-style/style.json?key=sekrit-key%2F1',
         attribution: '© OpenStreetMap contributors © CARTO',
-        maxNativeZoom: 20,
+        maxNativeZoom: 15,
       },
       fallbackTiles: {
         url: '/tiles/fallback/{z}/{x}/{y}.png',

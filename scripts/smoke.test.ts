@@ -51,7 +51,7 @@ function smoke(base: string, env: Record<string, string> = {}) {
 describe('scripts/smoke.sh', () => {
   it('passes with the fallback only', async () => {
     const { code, out } = await smoke(await start());
-    expect(out).toContain('ok   /api/config: fallback template, CARTO tiles null');
+    expect(out).toContain('ok   /api/config: fallback template, CARTO vector style null');
     expect(out).toMatch(/ok {3}POST \/api\/rooms 201 \(room [A-Z]{4}\), and it exists/);
     expect(out).toContain('ok   /tiles/fallback/0/0/0.png is a PNG');
     expect(out).toContain('ok   /api/admin/session 404');
@@ -61,7 +61,7 @@ describe('scripts/smoke.sh', () => {
 
   it('with SMOKE_EXPECT_TILES=1 passes when CARTO is set, never printing the URL', async () => {
     const { code, out } = await smoke(await start({ cartoKey: KEY }), { SMOKE_EXPECT_TILES: '1' });
-    expect(out).toContain('ok   /api/config: fallback template, CARTO tiles set');
+    expect(out).toContain('ok   /api/config: fallback template, CARTO vector style set');
     expect(code).toBe(0);
     expect(out).not.toContain(KEY);
     expect(out).not.toContain('cartocdn');
@@ -69,7 +69,7 @@ describe('scripts/smoke.sh', () => {
 
   it('with SMOKE_EXPECT_TILES=1 fails when the tiles are null', async () => {
     const { code, out } = await smoke(await start(), { SMOKE_EXPECT_TILES: '1' });
-    expect(out).toContain('FAIL: /api/config tiles is null, expected a CARTO template');
+    expect(out).toContain("FAIL: /api/config tiles is null, expected CARTO's vector style");
     expect(code).toBe(1);
   });
 

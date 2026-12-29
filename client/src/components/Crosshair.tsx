@@ -1,17 +1,19 @@
-/** The 44 px amber cross with an 8 px gap and a 2 px `--board-bg` outline, fixed at the map centre. */
+/**
+ * The 44 px amber cross, 4 px arms on a 10 px `--board-bg` outline, fixed at the map centre. The
+ * outline stops where the arms do, so the 8 px gap at the centre stays clear.
+ */
 export function Crosshair() {
-  const arms = 'M22 0V18M22 26V44M0 22H18M26 22H44';
   return (
     <svg
       data-testid="crosshair"
       aria-hidden="true"
-      width="48"
-      height="48"
-      viewBox="-2 -2 48 48"
+      width="50"
+      height="50"
+      viewBox="-3 -3 50 50"
       className="pointer-events-none absolute top-1/2 left-1/2 z-[500] -translate-1/2"
     >
-      <path d={arms} stroke="var(--board-bg)" strokeWidth="7" strokeLinecap="square" />
-      <path d={arms} stroke="var(--amber)" strokeWidth="3" strokeLinecap="square" />
+      <path d="M22 -3V18M22 26V47M-3 22H18M26 22H47" stroke="var(--board-bg)" strokeWidth="10" />
+      <path d="M22 0V18M22 26V44M0 22H18M26 22H44" stroke="var(--amber)" strokeWidth="4" />
     </svg>
   );
 }

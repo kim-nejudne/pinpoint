@@ -98,6 +98,13 @@ export const WORLD_BOX = { south: -58, west: -180, north: 78, east: 180 } as con
 /** The lobby practice map's target: "Practice: find 0°, 0°". */
 export const PRACTICE_TARGET = { lat: 0, lng: 0 } as const;
 export const MAP_MAX_ZOOM = 13;
+/** Every map's colours (spec: Map tiles): the vector map, the fallback tiles and the background. */
+export const MAP_COLOURS = {
+  water: '#7CC4E8',
+  land: '#CFE3A4',
+  coastline: '#3E86AC',
+  border: '#8A7F5C',
+} as const;
 /** 4 or more CARTO tile errors within 10 s, with no CARTO tile loaded, switch to the fallback. */
 export const TILE_ERROR_LIMIT = 4;
 export const TILE_ERROR_WINDOW_MS = 10_000;

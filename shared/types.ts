@@ -495,7 +495,7 @@ export interface AdminJobsResponse {
   replacementsLeft: number;
 }
 
-/** A Leaflet tile layer from `GET /api/config`. */
+/** A map layer from `GET /api/config`: `url` is CARTO's vector style, or the fallback's tile template. */
 export interface TileLayerConfig {
   url: string;
   attribution: string;

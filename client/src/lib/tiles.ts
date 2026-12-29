@@ -1,3 +1,4 @@
+import type { VectorSourceSpecification } from 'maplibre-gl';
 import { create } from 'zustand';
 import { TILE_ERROR_LIMIT, TILE_ERROR_WINDOW_MS } from '#shared/constants.js';
 import type { ConfigResponse, TileLayerConfig } from '#shared/types.js';
@@ -55,7 +56,30 @@ export function loadTileConfig(): Promise<void> {
 let watch = createTileWatch();
 export const reportTileLoad = () => watch.load(performance.now());
 export function reportTileError(): void {
-  if (watch.error(performance.now())) useTiles.setState({ fallback: true });
+  if (watch.error(performance.now())) switchToFallback();
+}
+
+/** Every map on the page goes to the fallback tiles until the page reloads. */
+export const switchToFallback = () => useTiles.setState({ fallback: true });
+
+const STYLE_TIMEOUT_MS = 10_000;
+let sourceRequest: Promise<VectorSourceSpecification> | null = null;
+
+/**
+ * The tile source in CARTO's style, fetched once per page: its URL is versioned, so it is read at
+ * runtime, and CARTO fills the key in. Rejects without WebGL 2 or when the style fails to load.
+ */
+export function loadVectorSource(styleUrl: string): Promise<VectorSourceSpecification> {
+  sourceRequest ??= (async () => {
+    if (!document.createElement('canvas').getContext('webgl2')) throw new Error('No WebGL 2');
+    const res = await fetch(styleUrl, { signal: AbortSignal.timeout(STYLE_TIMEOUT_MS) });
+    if (!res.ok) throw new Error(`CARTO's style answered ${res.status}`);
+    const style = (await res.json()) as { sources?: Record<string, { type?: string }> };
+    const source = Object.values(style.sources ?? {}).find((s) => s.type === 'vector');
+    if (!source) throw new Error("CARTO's style has no vector source");
+    return source as VectorSourceSpecification;
+  })();
+  return sourceRequest;
 }
 
 /** The layer every map should show: CARTO, or the fallback when switched or without a key. */
@@ -66,6 +90,7 @@ export function currentLayer(config: ConfigResponse, switched: boolean): TileLay
 /** Tests only: forget the config and the switch. */
 export function resetTiles(): void {
   configRequest = null;
+  sourceRequest = null;
   watch = createTileWatch();
   useTiles.setState({ config: null, fallback: false });
 }

@@ -417,16 +417,9 @@ function MiniMap({
 
   return (
     <div className="relative h-[180px] touch-pan-y overflow-hidden rounded-button">
-      <div
-        ref={ref}
-        role="img"
-        aria-label="Your pin"
-        className="absolute inset-0"
-        // Inline: leaflet.css is unlayered and would beat a Tailwind utility.
-        style={{ background: 'var(--board-bg)' }}
-      />
+      <div ref={ref} role="img" aria-label="Your pin" className="absolute inset-0" />
       {layer && (
-        <p className="pointer-events-none absolute right-0 bottom-0 z-[500] rounded-tl-button bg-board-bg/80 px-2 py-0.5 text-[11px] text-text-dim">
+        <p className="pointer-events-none absolute right-0 bottom-0 z-[500] rounded-tl-button bg-board-bg px-2 py-0.5 text-[11px] text-text-dim">
           {layer.attribution}
         </p>
       )}

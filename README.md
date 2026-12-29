@@ -56,7 +56,7 @@ Names only; the values live in `/opt/pinpoint/.env` on the droplet and nowhere e
 | `PUBLIC_URL`                   | `https://pinpoint.kimnejudne.dev`   | The join URL and QR on the Screen                                                                                   |
 | `ADMIN_PASSWORD_HASH`          | unset                               | The admin's password as `scrypt$N$r$p$salt$hash` from `npm run admin:hash`. Unset, every `/api/admin` route is 404  |
 | `PINPOINT_ANTHROPIC_API_KEY`   | unset                               | Claude API key for generation. Unset, generation is off                                                             |
-| `PINPOINT_CARTO_KEY`           | unset                               | CARTO tiles. Unset, every map uses the fallback tiles                                                               |
+| `PINPOINT_CARTO_KEY`           | unset                               | CARTO vector map. Unset, every map uses the fallback tiles                                                          |
 | `WIKIMEDIA_CONTACT`            | unset                               | Contact in the Wikimedia User-Agent; generation refuses to start while it is unset                                  |
 | `GENERATE_DAILY_LIMIT`         | `20`                                | Levels generated per UTC day                                                                                        |
 | `GENERATE_REPLACE_DAILY_LIMIT` | `100`                               | Replacements and AI additions per UTC day                                                                           |
@@ -154,7 +154,7 @@ ssh $DEPLOY_HOST "sed -i '/^ADMIN_PASSWORD_HASH=/d' /opt/pinpoint/.env \
 
 To turn the admin off, delete the line and restart.
 
-**Keys.** `PINPOINT_ANTHROPIC_API_KEY`, `PINPOINT_CARTO_KEY` (restricted to `pinpoint.kimnejudne.dev` in the CARTO dashboard) and `WIKIMEDIA_CONTACT` are plain `NAME=value` lines; set them with an editor so the value stays out of the shell history. The server never logs the Anthropic key, and the CARTO key reaches browsers only inside `/api/config`'s tile URL.
+**Keys.** `PINPOINT_ANTHROPIC_API_KEY`, `PINPOINT_CARTO_KEY` (restricted to `pinpoint.kimnejudne.dev` in the CARTO dashboard) and `WIKIMEDIA_CONTACT` are plain `NAME=value` lines; set them with an editor so the value stays out of the shell history. The server never logs the Anthropic key, and the CARTO key reaches browsers only inside `/api/config`'s map style URL.
 
 **The stricter smoke.** Once the CARTO key and the admin hash are set, add `SMOKE_EXPECT_TILES: "1"` and `SMOKE_EXPECT_ADMIN: "1"` as `env:` on the workflow's `smoke` step, so a deploy also fails when the live site loses its tiles or its admin.
 

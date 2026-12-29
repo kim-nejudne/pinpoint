@@ -8,17 +8,17 @@ export const FALLBACK_TILE_MAX_ZOOM = 6;
 /** The one tile every all-water address shares. */
 export const WATER_TILE = 'water.png';
 
-const CARTO_TEMPLATE = 'https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png';
+const CARTO_STYLE = 'https://basemaps.cartocdn.com/gl/voyager-nolabels-gl-style/style.json';
 
-// SPEC-QUESTION: DECISIONS 19 (CARTO's maxNativeZoom and attribution text)
-/** `GET /api/config`: CARTO with the key filled in (null without one), and the fallback. */
+// SPEC-QUESTION: DECISIONS 19 and 72 (CARTO's maxNativeZoom and attribution text)
+/** `GET /api/config`: CARTO's style with the key filled in (null without one), and the fallback. */
 export function tileConfig(cartoKey: string | null): ConfigResponse {
   return {
     tiles: cartoKey
       ? {
-          url: `${CARTO_TEMPLATE}?key=${encodeURIComponent(cartoKey)}`,
+          url: `${CARTO_STYLE}?key=${encodeURIComponent(cartoKey)}`,
           attribution: '© OpenStreetMap contributors © CARTO',
-          maxNativeZoom: 20,
+          maxNativeZoom: 15,
         }
       : null,
     fallbackTiles: {

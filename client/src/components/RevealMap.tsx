@@ -14,6 +14,7 @@ const PIN_STAGGER_MS = 60;
 const PIN_DROP_MS = 450;
 const PIN_LAND_MS = 315; // index.css `pin-drop` reaches the ground at 70%
 const LINE_DRAW_MS = 400;
+const LINE_EDGE_PX = 2;
 
 /** A pin's longitude moved to the target's side of the antimeridian, so the fit and line stay short. */
 function near(p: LatLng, target: LatLng): LatLng {
@@ -95,18 +96,22 @@ export function RevealMap({
     for (const pin of pins) {
       const lineKey = `line ${fitKey} ${pin.player.id}`;
       if (showTarget && pin.index < revealedCount) {
-        const line = L.polyline(
-          geodesic(pin.at, target).map((p) => [p.lat, p.lng] as [number, number]),
-          { color: pin.player.color, weight: 3, interactive: false },
-        ).addTo(group);
         if (!seen.has(lineKey)) seen.set(lineKey, now);
         const drawDelay = resume(seen.get(lineKey)!, LINE_DRAW_MS);
-        const path = line.getElement() as SVGPathElement | undefined;
-        if (path && drawDelay !== undefined) {
-          // A dash the length of the path, offset from 1 to 0, draws it from the pin to the target.
-          path.setAttribute('pathLength', '1');
-          path.classList.add('reveal-line-draw');
-          path.style.animationDelay = `${drawDelay}ms`;
+        const points = geodesic(pin.at, target).map((p) => [p.lat, p.lng] as [number, number]);
+        // The wider dark line under the player's is its edge, so a pale colour reads on the map.
+        for (const style of [
+          { className: 'reveal-line-edge', weight: 3 + 2 * LINE_EDGE_PX },
+          { color: pin.player.color, weight: 3 },
+        ]) {
+          const line = L.polyline(points, { ...style, interactive: false }).addTo(group);
+          const path = line.getElement() as SVGPathElement | undefined;
+          if (path && drawDelay !== undefined) {
+            // A dash the length of the path, offset from 1 to 0, draws it from the pin to the target.
+            path.setAttribute('pathLength', '1');
+            path.classList.add('reveal-line-draw');
+            path.style.animationDelay = `${drawDelay}ms`;
+          }
         }
       }
       const dropDelayMs = resume(seen.get(`pin ${fitKey} ${pin.player.id}`)!, PIN_DROP_MS);
@@ -138,8 +143,6 @@ export function RevealMap({
         data-lines={showTarget ? Math.min(revealedCount, pins.length) : 0}
         data-target={showTarget || undefined}
         className="absolute inset-0"
-        // Inline: leaflet.css is unlayered and would beat a Tailwind utility.
-        style={{ background: 'var(--board-bg)' }}
       />
       {fallback && (
         <p className="board-face pointer-events-none absolute top-4 left-4 z-[500] rounded-button bg-board-panel px-3 py-1 text-[22px] text-text-dim">
@@ -147,7 +150,7 @@ export function RevealMap({
         </p>
       )}
       {layer && (
-        <p className="pointer-events-none absolute right-0 bottom-0 z-[500] rounded-tl-button bg-board-bg/80 px-3 py-1 text-[16px] text-text-dim">
+        <p className="pointer-events-none absolute right-0 bottom-0 z-[500] rounded-tl-button bg-board-bg px-3 py-1 text-[16px] text-text-dim">
           {layer.attribution}
         </p>
       )}

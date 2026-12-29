@@ -72,8 +72,6 @@ export function MapView({
           aria-label="Map. Pan to aim the crosshair."
           onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && lockIn()}
           className="absolute inset-0"
-          // Inline: leaflet.css is unlayered and would beat a Tailwind utility.
-          style={{ background: 'var(--board-bg)' }}
         />
         <Crosshair />
         <div className="absolute top-1/2 right-2 z-[500] flex -translate-y-1/2 flex-col gap-2">
@@ -100,7 +98,7 @@ export function MapView({
           </p>
         )}
         {layer && (
-          <p className="pointer-events-none absolute right-0 bottom-0 z-[500] rounded-tl-button bg-board-bg/80 px-2 py-0.5 text-[11px] text-text-dim">
+          <p className="pointer-events-none absolute right-0 bottom-0 z-[500] rounded-tl-button bg-board-bg px-2 py-0.5 text-[11px] text-text-dim">
             {layer.attribution}
           </p>
         )}

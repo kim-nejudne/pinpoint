@@ -38,7 +38,7 @@ export function PlaceMiniMap({
         [box.south, box.west],
         [box.north, box.east],
       ],
-      { className: 'admin-box', weight: 2, fillOpacity: 0.08, interactive: false },
+      { className: 'admin-box', weight: 2, interactive: false },
     ).addTo(map);
     const html = document.createElement('span');
     html.className = 'admin-handle admin-pin';
@@ -82,11 +82,9 @@ export function PlaceMiniMap({
         role="img"
         aria-label={`Map of ${name} in the box`}
         className="absolute inset-0"
-        // Inline: leaflet.css is unlayered and would beat a Tailwind utility.
-        style={{ background: 'var(--board-bg)' }}
       />
       {layer && (
-        <p className="pointer-events-none absolute right-0 bottom-0 z-[500] rounded-tl-button bg-board-bg/80 px-2 py-0.5 text-[11px] text-text-dim md:text-xs">
+        <p className="pointer-events-none absolute right-0 bottom-0 z-[500] rounded-tl-button bg-board-bg px-2 py-0.5 text-[11px] text-text-dim md:text-xs">
           {layer.attribution}
         </p>
       )}

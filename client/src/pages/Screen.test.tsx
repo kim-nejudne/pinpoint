@@ -575,14 +575,17 @@ describe('Screen game views', () => {
       socket.fire('state', revealView('lines', 1));
       expect(document.querySelectorAll('.pin-marker')).toHaveLength(3);
       expect(drops()).toEqual([]); // no second drop
-      const drawing = document.querySelectorAll('path.reveal-line-draw');
-      expect(drawing).toHaveLength(1);
-      expect(drawing[0]!.getAttribute('pathLength')).toBe('1');
+      // One line: its dark edge, then the player's colour over it, drawn together.
+      const drawing = [...document.querySelectorAll('path.reveal-line-draw')];
+      expect(drawing.map((p) => p.getAttribute('stroke-width'))).toEqual(['7', '3']);
+      expect(drawing[0]!.classList.contains('reveal-line-edge')).toBe(true);
+      expect(drawing[1]!.classList.contains('reveal-line-edge')).toBe(false);
+      for (const path of drawing) expect(path.getAttribute('pathLength')).toBe('1');
 
       vi.advanceTimersByTime(500);
       socket.fire('state', revealView('lines', 2));
-      expect(document.querySelectorAll('path')).toHaveLength(2);
-      expect(document.querySelectorAll('path.reveal-line-draw')).toHaveLength(1); // only the new one
+      expect(document.querySelectorAll('path')).toHaveLength(4);
+      expect(document.querySelectorAll('path.reveal-line-draw')).toHaveLength(2); // only the new one
     } finally {
       vi.useRealTimers();
     }

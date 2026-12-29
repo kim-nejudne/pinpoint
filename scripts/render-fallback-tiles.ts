@@ -13,9 +13,9 @@ import type { Geometry, LineString, MultiLineString, MultiPolygon, Polygon } fro
 import { feature, mesh } from 'topojson-client';
 import type { GeometryCollection, Topology } from 'topojson-specification';
 import { FALLBACK_TILES_DIR, FALLBACK_TILE_MAX_ZOOM, WATER_TILE } from '../server/fallbackTiles.js';
+import { MAP_COLOURS } from '../shared/constants.js';
 
 export const TILE_SIZE = 256;
-const COLOURS = { water: '#0A0B0D', land: '#17181B', coastline: '#3A3D44', border: '#4A4E57' };
 
 interface Shape<G extends Geometry> {
   geometry: G;
@@ -135,10 +135,10 @@ export function renderTile(world: WorldGeometry, z: number, x: number, y: number
   if (!land && !coast && !borders) return null;
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE_SIZE}" height="${TILE_SIZE}">
-<rect width="100%" height="100%" fill="${COLOURS.water}"/>
-<path d="${land}" fill="${COLOURS.land}"/>
-<path d="${coast}" fill="none" stroke="${COLOURS.coastline}" stroke-width="1" stroke-linejoin="round"/>
-<path d="${borders}" fill="none" stroke="${COLOURS.border}" stroke-width="0.75" stroke-linejoin="round"/>
+<rect width="100%" height="100%" fill="${MAP_COLOURS.water}"/>
+<path d="${land}" fill="${MAP_COLOURS.land}"/>
+<path d="${coast}" fill="none" stroke="${MAP_COLOURS.coastline}" stroke-width="1" stroke-linejoin="round"/>
+<path d="${borders}" fill="none" stroke="${MAP_COLOURS.border}" stroke-width="0.75" stroke-linejoin="round"/>
 </svg>`;
   return renderSvg(svg);
 }
@@ -150,7 +150,7 @@ function renderSvg(svg: string): Buffer {
 
 export function renderWaterTile(): Buffer {
   return renderSvg(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE_SIZE}" height="${TILE_SIZE}"><rect width="100%" height="100%" fill="${COLOURS.water}"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE_SIZE}" height="${TILE_SIZE}"><rect width="100%" height="100%" fill="${MAP_COLOURS.water}"/></svg>`,
   );
 }
 

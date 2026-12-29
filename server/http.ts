@@ -43,7 +43,7 @@ export interface AppOptions {
    * and `screen:join`; pass the same limiter to the socket gateway.
    */
   roomLookupLimiter?: RateLimiter;
-  /** `PINPOINT_CARTO_KEY`: fills the CARTO tile URL in `GET /api/config`. */
+  /** `PINPOINT_CARTO_KEY`: fills the CARTO style URL in `GET /api/config`. */
   cartoKey?: string | null;
   /** Rendered fallback tiles (`npm run tiles:fallback`). */
   fallbackTilesDir?: string;
@@ -75,7 +75,9 @@ export const CONTENT_SECURITY_POLICY = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' https://*.basemaps.cartocdn.com https://upload.wikimedia.org data:",
-  "connect-src 'self'",
+  // CARTO's style and vector tiles, drawn by MapLibre with its worker from this origin.
+  "connect-src 'self' https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com",
+  "worker-src 'self'",
   "font-src 'self'",
   "media-src 'self'",
   "object-src 'none'",

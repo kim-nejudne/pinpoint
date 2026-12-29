@@ -84,7 +84,7 @@ export function BoxEditor({
         [b.south, b.west],
         [b.north, b.east],
       ],
-      { className: 'admin-box', weight: 2, fillOpacity: 0.08, interactive: false },
+      { className: 'admin-box', weight: 2, interactive: false },
     ).addTo(map);
     const handles = new Map<string, L.Marker>();
     for (const corner of CORNERS) {
@@ -176,11 +176,9 @@ export function BoxEditor({
           role="application"
           aria-label="Box map. Drag a corner to move two edges, or type them below. Places outside the box are listed below."
           className="absolute inset-0"
-          // Inline: leaflet.css is unlayered and would beat a Tailwind utility.
-          style={{ background: 'var(--board-bg)' }}
         />
         {layer && (
-          <p className="pointer-events-none absolute right-0 bottom-0 z-[500] rounded-tl-button bg-board-bg/80 px-2 py-0.5 text-xs text-text-dim">
+          <p className="pointer-events-none absolute right-0 bottom-0 z-[500] rounded-tl-button bg-board-bg px-2 py-0.5 text-xs text-text-dim">
             {layer.attribution}
           </p>
         )}
