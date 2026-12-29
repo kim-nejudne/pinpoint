@@ -763,13 +763,15 @@ function timer(
       if (round!.revealStage === 'pins') round!.revealStage = 'target';
       return undefined;
     case 'REVEAL revealStep': {
+      if (round!.revealStage === 'done') return undefined; // fired again after a pause
       const scored = round!.results!.filter((r) => r.position).length;
       round!.revealStage = 'lines';
       round!.revealedCount = Math.max(round!.revealedCount, Math.min((a.k ?? 0) + 1, scored));
       return undefined;
     }
     case 'REVEAL revealDone':
-      endReveal(d);
+      // SPEC-QUESTION: DECISIONS 73 (the finished reveal holds until the VIP's Next)
+      round!.revealStage = 'done';
       return undefined;
     case 'SCOREBOARD allReady':
       // Only the newest one counts (a board reopened and closed again re-schedules it), and a
@@ -829,7 +831,7 @@ function startReveal(d: Room, now: number, fx: Effect[]): void {
 }
 
 /**
- * REVEAL ends (its timer, `vip:next`, or `vip:end` with `final`): the round is played (totals
+ * REVEAL ends (`vip:next`, or `vip:end` with `final`): the round is played (totals
  * count it) with every row revealed, then SCOREBOARD, or FINAL after the last.
  */
 function endReveal(d: Room, final = false): void {
@@ -866,7 +868,7 @@ function addReason(d: Room, reason: PauseReason, now: number, fx: Effect[]): voi
     return;
   }
   // Fired timers stay in `phaseTimers` and come back with 0 left, so every phase timer must be
-  // safe to fire twice (the reveal steps take the max, allLocked and allReady re-check, the rest change phase).
+  // safe to fire twice (the reveal steps take the max and stop at done, allLocked and allReady re-check, the rest change phase).
   const remainingMs = Object.fromEntries(
     Object.entries(d.phaseTimers).map(([key, at]) => [key, Math.max(0, at - now)]),
   );

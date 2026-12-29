@@ -111,7 +111,7 @@ function reveal(settings: Partial<GameSettings> = {}): Step {
 }
 function scoreboard(): Step {
   const r = reveal();
-  return fire(r.room, r.effects, 'revealDone');
+  return step(r.room, next(), scheduled(r.effects, 'revealDone').at);
 }
 
 describe('vip:next', () => {
@@ -129,6 +129,20 @@ describe('vip:next', () => {
     // The reveal's own timers, still in flight, change nothing.
     for (const t of ['revealTarget', 'revealStep', 'revealDone'])
       expect(fire(n.room, r.effects, t).room).toEqual(n.room);
+  });
+
+  it('a finished reveal goes on with the next VIP when the VIP drops or leaves', () => {
+    const r = reveal();
+    const done = fire(r.room, r.effects, 'revealDone');
+    const drop: Action = { type: 'player:connection', playerId: idOf(1), connected: false };
+    const away = step(done.room, drop, G + 60_000);
+    const dropped = fire(away.room, away.effects, 'vipGone');
+    const left = step(done.room, { type: 'player:leave', by: idOf(1) }, G + 60_000);
+    for (const s of [dropped, left]) {
+      expect(s.room.phase).toBe('REVEAL');
+      expect(s.room.vipId).toBe(idOf(2));
+      expect(step(s.room, next(2), G + 200_000).room.phase).toBe('SCOREBOARD');
+    }
   });
 
   it('REVEAL of the last round → FINAL', () => {
@@ -207,6 +221,13 @@ describe('vip:skipRound', () => {
     expect(fire(k.room, r.effects, 'revealDone').room.phase).toBe('INTRO');
   });
 
+  it('REVEAL, finished and waiting for Next: still voids the round', () => {
+    const r = reveal();
+    const done = fire(r.room, r.effects, 'revealDone');
+    const k = step(done.room, skip(), G + 60_000);
+    expectFreshRound(done.room, k, G + 60_000);
+  });
+
   it('keeps a pause, holding the new introDone', () => {
     const s = intro();
     const p = step(s.room, pause(), T0 + 1000);
@@ -262,6 +283,13 @@ describe('vip:end', () => {
     expect(e.room.game!.played).toHaveLength(1);
     expect(e.room.game!.played[0]!.revealedCount).toBe(2);
     expect(e.effects).toEqual([]);
+  });
+
+  it('REVEAL, finished and waiting for Next: FINAL, the round counts as played', () => {
+    const r = reveal();
+    const e = step(fire(r.room, r.effects, 'revealDone').room, end(), G + 60_000);
+    expect(e.room.phase).toBe('FINAL');
+    expect(e.room.game!.played).toHaveLength(1);
   });
 
   it('SCOREBOARD: FINAL, and the allReady in flight is ignored', () => {

@@ -45,6 +45,7 @@ function lobbyView(overrides: Partial<PlayerView> = {}): PlayerView {
     region: null,
     round: null,
     myResult: null,
+    revealDone: false,
     readyIds: null,
     notReady: null,
     final: null,
@@ -825,6 +826,76 @@ describe('Play', () => {
       );
       expect(screen.getByRole('heading', { name: 'Missed this round · 0' })).toBeTruthy();
       expect(screen.getByText('Next: Round 4 of 10')).toBeTruthy();
+    });
+
+    describe('Next after the reveal', () => {
+      const done = (isVip: boolean, overrides: Partial<PlayerView> = {}) =>
+        gameView(
+          'REVEAL',
+          {},
+          { me: me({ isVip }), myResult: RESULT, revealDone: true, ...overrides },
+        );
+
+      it('gives the VIP a big Next once the reveal is done, not before, and sends vip:next once', async () => {
+        await inGame(done(true, { revealDone: false }));
+        expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+        socket.fire('state', done(true));
+        const next = screen.getByRole('button', { name: 'Next' });
+        expect(next.className).toContain('h-16');
+        fireEvent.click(next);
+        fireEvent.click(next);
+        expect(sent('vip:next')).toHaveLength(1);
+        act(() => sent('vip:next')[0]!.ack({ ok: false, error: 'The game is paused' }));
+        expect(screen.getByRole('alert').textContent).toBe('The game is paused');
+      });
+
+      it('can be tapped again when the connection drops before the answer', async () => {
+        await inGame(done(true));
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+        socket.fire('disconnect', 'transport close');
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+        expect(sent('vip:next')).toHaveLength(2);
+      });
+
+      it('tells everyone else whom they wait for', async () => {
+        await inGame(done(false));
+        expect(screen.getByText('Waiting for ★ Mika to press Next')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
+      });
+
+      it('is announced after the own result, and alone to a waiting player', async () => {
+        const said = () => screen.getByTestId('announcer').textContent;
+        await inGame(done(true, { revealDone: false }));
+        expect(said()).toBe('412 kilometres, 1,218 points.');
+        socket.fire('state', done(true));
+        expect(said()).toBe('412 kilometres, 1,218 points. Press Next.');
+        socket.fire('state', done(false));
+        expect(said()).toBe('412 kilometres, 1,218 points. Waiting for Mika to press Next.');
+        socket.fire(
+          'state',
+          done(true, { me: me({ isVip: true, waiting: true }), myResult: null }),
+        );
+        expect(said()).toBe('Press Next.');
+      });
+
+      it('is disabled while paused', async () => {
+        const paused = { reasons: ['vip' as const], since: NOW, resumeAt: null };
+        await inGame(done(true, { paused }));
+        const next = screen.getByRole('button', { name: 'Next', hidden: true });
+        expect((next as HTMLButtonElement).disabled).toBe(true);
+      });
+
+      it("names the VIP on a waiting player's Next departure card", async () => {
+        await inGame(done(false, { me: me({ waiting: true }), myResult: null }));
+        expect(screen.getByRole('heading', { name: 'Next departure' })).toBeTruthy();
+        expect(screen.getByText('Waiting for ★ Mika to press Next')).toBeTruthy();
+      });
+
+      it('is on the Next departure card of a VIP who joined mid-game', async () => {
+        await inGame(done(true, { me: me({ isVip: true, waiting: true }), myResult: null }));
+        fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+        expect(sent('vip:next')).toHaveLength(1);
+      });
     });
 
     describe('Ready', () => {

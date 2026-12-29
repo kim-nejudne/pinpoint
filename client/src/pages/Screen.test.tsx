@@ -335,7 +335,10 @@ const RESULTS = [
   row('d', null),
 ];
 
-function revealView(revealStage: 'pins' | 'target' | 'lines', revealedCount: number): ScreenView {
+function revealView(
+  revealStage: 'pins' | 'target' | 'lines' | 'done',
+  revealedCount: number,
+): ScreenView {
   return gameView({
     phase: 'REVEAL',
     round: { ...ROUND, multiplier: 1.5, gate: 'boarding' },
@@ -553,6 +556,13 @@ describe('Screen game views', () => {
       '🐸Ivy—',
     ]);
     expect(map.dataset.lines).toBe('3');
+
+    // Finished: everything stays, and the room sees whose Next it waits for.
+    expect(screen.queryByText(/to press Next/)).toBeNull();
+    socket.fire('state', revealView('done', 3));
+    expect(railText()).toHaveLength(4);
+    expect(map.dataset.lines).toBe('3');
+    expect(screen.getByText('Waiting for ★ Mika to press Next')).toBeTruthy();
   });
 
   it('Reveal: pins drop 60 ms apart once, and each line draws once', () => {

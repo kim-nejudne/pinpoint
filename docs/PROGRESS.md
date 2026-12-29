@@ -62,6 +62,28 @@ Things only Kim can do: real devices, real accounts and keys, live third-party s
 
 <!-- entries below, newest first -->
 
+## F64 — Next after the reveal (2026-12-29)
+**What changed:**
+- `server/reducer.ts`: `revealDone` no longer ends REVEAL. It sets `revealStage` to `done` and the reveal holds, in the last round too, until `vip:next` (or End game or Skip round). A `revealStep` fired again after a pause leaves a finished reveal finished.
+- `shared/types.ts`, `server/views.ts`: the PlayerView gains `revealDone` (REVEAL only).
+- Phone (`PlayGame.tsx`): once the reveal is done the VIP gets a full-width 64 px **Next** under their card, or on the Next departure card; everyone else reads "Waiting for ★ Mika to press Next". `BigButton` is the old Ready button, now shared by both. `format.ts`: the live region says it too.
+- Screen (`ScreenGame.tsx`): the same line over the map's bottom left corner.
+
+**Decisions:** DECISIONS 73 (rows 24 and 26 partly superseded), and proposed spec changes for Kim to apply.
+
+**New dependencies:** none.
+
+**Tests:** `reducer.game` (holds with nothing scheduled, the last round too), `reducer.pause` (a finished reveal survives a pause), `reducer.vip` (Skip round, End game and the VIP hand-over from a finished reveal), `views` (`revealDone` on every phone, not before), `sockets` (holds with everyone gone; the returning VIP's Next), `devBots`, `Play` (the button, one send, refusal, paused, waiting cards, a lost connection, the announcement), `Screen` (the line). Older tests that ended a reveal by firing `revealDone` now press Next instead, because the timer no longer does that. The leak test is unchanged. `npm run format:check`, `lint`, `typecheck`, `test` and `build` pass; `npm run e2e` passes (Next after every reveal).
+
+**Reviews:**
+- spec-checker: FAIL on paperwork (this entry, rows 24 and 26), fixed; its extra tests are added.
+- secrecy-reviewer: PASS.
+- game-rules-reviewer: PASS; its suggestions are applied: a test for the VIP dropping or leaving on a finished reveal, and a tap whose answer is lost with the connection frees the button (Ready too).
+- ui-reviewer: PASS WITH FIXES, applied: the announcement. To the Backlog: the reveal map's bottom edge is cut off when the header grows (older than F64).
+- playtest (a Screen and 3 phones for 5 rounds, then a second room): all 7 steps pass, no console errors.
+
+**How to try it:** `npm run dev`, open http://localhost:5180, **Show**, join from two browser windows and play a round · the reveal stays up until the VIP presses **Next**.
+
 ## F63 — Vivid atlas map (2026-12-29)
 **What changed:**
 - `server/fallbackTiles.ts`: `GET /api/config` gives CARTO's label-free vector style URL with the key (null without one). `server/http.ts`: the CSP's `connect-src` gains `basemaps.cartocdn.com` and its subdomains, plus `worker-src 'self'`; no `unsafe-eval`, no new script host.

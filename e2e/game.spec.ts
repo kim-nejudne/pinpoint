@@ -147,6 +147,11 @@ test('a 5-round Name game reaches the finale with no target before its reveal', 
         timeout: 30_000,
       });
     }
+    // The finished reveal waits for the VIP's Next (F64), after the last round too.
+    await expect(ben.page.getByText('Waiting for ★ Ana to press Next')).toBeVisible({
+      timeout: 60_000,
+    });
+    await ana.page.getByRole('button', { name: 'Next' }).click();
     // Between rounds the board waits until every phone presses Ready (F62).
     if (round < ROUNDS)
       for (const p of phones)

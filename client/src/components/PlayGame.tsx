@@ -456,6 +456,7 @@ function ResultCard({
         </p>
       )}
       {scoreboard && <ReadyButton view={view} socket={socket} />}
+      <RevealNext view={view} socket={socket} />
     </main>
   );
 }
@@ -540,8 +541,6 @@ function ResultPass({ view, result }: { view: PlayerView; result: MyResult }) {
  * (spec amendment, DECISIONS "Ready before the next round"). Disabled while paused.
  */
 function ReadyButton({ view, socket }: { view: PlayerView; socket: GameSocket | null }) {
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   if (view.readyIds?.includes(view.me.id)) {
     const waiting = view.notReady ?? [];
     return (
@@ -562,13 +561,50 @@ function ReadyButton({ view, socket }: { view: PlayerView; socket: GameSocket | 
       </p>
     );
   }
-  function ready() {
+  // The view's `readyIds` then swaps the button for the waiting line.
+  return <BigButton label="Ready" event="player:ready" view={view} socket={socket} />;
+}
+
+/** The finished reveal: the VIP's Next, or whom the others wait for (DECISIONS 73). */
+function RevealNext({ view, socket }: { view: PlayerView; socket: GameSocket | null }) {
+  if (!view.revealDone) return null;
+  if (view.me.isVip) return <BigButton label="Next" event="vip:next" view={view} socket={socket} />;
+  return (
+    view.vipName && (
+      <p className="text-center text-lg text-text-dim">
+        Waiting for ★ {view.vipName} to press Next
+      </p>
+    )
+  );
+}
+
+/** A full-width 64 px primary button that sends `event` once, with its refusal underneath. */
+function BigButton({
+  label,
+  event,
+  view,
+  socket,
+}: {
+  label: string;
+  event: 'player:ready' | 'vip:next';
+  view: PlayerView;
+  socket: GameSocket | null;
+}) {
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Socket.IO drops a pending ack when the connection goes, so the button is freed for a new tap.
+  useEffect(() => {
+    if (!socket) return;
+    const free = () => setSending(false);
+    socket.on('disconnect', free);
+    return () => void socket.off('disconnect', free);
+  }, [socket]);
+  function send() {
     if (sending || !socket) return;
     navigator.vibrate?.(30); // spec: Sound and haptics (absent on iOS Safari)
     setSending(true);
     setError(null);
-    // The view's `readyIds` then swaps the button for the waiting line.
-    socket.emit('player:ready', {}, (res) => {
+    socket.emit(event, {}, (res) => {
       setSending(false);
       if (!res.ok) setError(res.error);
     });
@@ -577,11 +613,11 @@ function ReadyButton({ view, socket }: { view: PlayerView; socket: GameSocket | 
     <div className="flex w-full flex-col gap-2">
       <button
         type="button"
-        onClick={ready}
+        onClick={send}
         disabled={sending || !socket || view.paused !== null}
         className="board-face h-16 w-full rounded-button bg-amber text-2xl text-board-bg [@media(hover:hover)]:hover:brightness-110 active:scale-[0.96] disabled:opacity-50 disabled:active:scale-100"
       >
-        {sending ? '…' : 'Ready'}
+        {sending ? '…' : label}
       </button>
       {error && (
         <p role="alert" className="text-center text-delayed">
@@ -620,6 +656,11 @@ function WaitingCard({
       {view.phase === 'SCOREBOARD' && (
         <div className="mt-6">
           <ReadyButton view={view} socket={socket} />
+        </div>
+      )}
+      {view.revealDone && (
+        <div className="mt-6">
+          <RevealNext view={view} socket={socket} />
         </div>
       )}
     </main>

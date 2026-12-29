@@ -156,6 +156,7 @@ M1 delivers the thinnest playable game: a Screen and phones in a room, the cross
 
 - [x] F62 Ready before the next round
 - [x] F63 Vivid atlas map
+- [x] F64 Next after the reveal
 
 ## Bugs
 
@@ -164,6 +165,7 @@ M1 delivers the thinnest playable game: a Screen and phones in a room, the cross
 
 ## Backlog
 
+- Screen reveal: the map is fitted before the name and fact land, then the taller header shrinks its box and Leaflet never re-measures, so the bottom of the fitted view is cut off (about 76 px in Name mode by the layout, more with a Picture thumbnail); a southern pin can end up under the edge or the "press Next" line. Fix: `invalidateSize` and refit when the target lands, or a fixed header height (DECISIONS 26 wants no jump). Older than F64, but a held reveal shows it for longer (F64 UI review, not reproduced yet).
 - Run `npm run e2e` in CI: a job in `.github/workflows/ci.yml` with `npx playwright install --with-deps chromium` (F58 review).
 - Sounds: in a full room, cap or thin the reveal's thuds (12 pins 60 ms apart overlap), and fade the flap clatter out over ~40 ms instead of a hard stop (F56 ui review; the F56 Kim check listens for both).
 - Idle-crosshair mitigation (spec review finding 1, kept as written by Kim on 2026-11-07): score an unlocked crosshair only if the map moved.

@@ -786,14 +786,21 @@ describe('socket gateway: reconnects', () => {
     expect(rows.get(idOf(2))!.position).not.toBeNull(); // scored at the opening centre
     expect(rows.get(idOf(2))!.distanceKm).toEqual(expect.any(Number));
     expect(rows.get(idOf(3))).toMatchObject({ position: null, distanceKm: null, points: 0 });
-    // revealDone, scheduled last: the scoreboard. All three stay on it, greyed, with their totals.
+    // revealDone, scheduled last: the reveal holds until the VIP is back and presses Next.
     h.advance(h.timers.at(-1)!.ms);
     h.timers.at(-1)!.fn();
     await flush(screen);
+    expect(tv.view!.phase).toBe('REVEAL');
+    expect(tv.view!.reveal!.revealStage).toBe('done');
+    const a2 = await h.connect();
+    expect((await playerJoin(a2, 1)).ok).toBe(true);
+    expect(await a2.emitWithAck('vip:next', {})).toEqual({ ok: true });
+    await flush(screen);
+    // The scoreboard: all three stay on it, the absent greyed, with their totals.
     expect(tv.view!.phase).toBe('SCOREBOARD');
     expect(tv.view!.standings!.map((s) => s.playerId).sort()).toEqual([1, 2, 3].map(idOf).sort());
     expect(tv.view!.players.map((p) => [p.id, p.connected])).toEqual([
-      [idOf(1), false],
+      [idOf(1), true],
       [idOf(2), false],
       [idOf(3), false],
     ]);

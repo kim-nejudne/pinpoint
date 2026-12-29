@@ -257,6 +257,11 @@ class Game {
     return this.act({ type: 'vip:start', by: idOf(1), category: secretCategory() });
   }
 
+  /** The VIP's Next: a reveal ends only by it. */
+  next(): this {
+    return this.act({ type: 'vip:next', by: idOf(1) });
+  }
+
   /** SCOREBOARD → the next INTRO: every player presses Ready and `allReady` fires. */
   readyAll(): this {
     for (const by of Object.keys(this.room.players))
@@ -512,8 +517,16 @@ describe('game views', () => {
       }
     }
 
+    // The finished reveal tells every phone, the missed player's row included, and holds.
+    const doneOn = (n: number) => toView(game.room, 'player', idOf(n), GAME_CTX).revealDone;
+    expect([1, 2, 3, 4].map(doneOn)).toEqual([false, false, false, false]);
     game.fire('revealDone');
+    expect(game.room.phase).toBe('REVEAL');
+    expect([1, 2, 3, 4].map(doneOn)).toEqual([true, true, true, true]);
+    expect(mine(4)).toMatchObject({ position: null, points: 0 });
+    game.next();
     expect(game.room.phase).toBe('SCOREBOARD');
+    expect(doneOn(1)).toBe(false);
     // From SCOREBOARD every participant sees their row of the last round, the missed one too.
     expect(mine(4)).toMatchObject({ position: null, points: 0, closest: false });
     expect(mine(3)).toMatchObject({ bullseye: true, closest: true, totalAfter: mine(3)!.points });
@@ -531,7 +544,7 @@ describe('game views', () => {
       .act({ type: 'player:lockIn', by: idOf(1), ...TARGET })
       .act({ type: 'player:lockIn', by: idOf(2), lat: 20, lng: -90 })
       .fire('allLocked')
-      .fire('revealDone');
+      .next();
     let screen = toView(game.room, 'screen', undefined, GAME_CTX);
     expect(screen.reveal).toBeNull();
     expect(screen.standings?.map((s) => [s.playerId, s.rank, s.movement])).toEqual([
@@ -555,7 +568,7 @@ describe('game views', () => {
     expect(toView(game.room, 'screen', undefined, GAME_CTX).standings).toBeNull();
     for (const view of game.views()) expect(view.readyIds).toBeNull();
     expect(toView(game.room, 'player', idOf(2), GAME_CTX).notReady).toBeNull();
-    game.fire('revealDone');
+    game.next();
     screen = toView(game.room, 'screen', undefined, GAME_CTX);
     const rows = screen.standings!;
     expect(rows[0]!.playerId).toBe(idOf(2));
@@ -566,7 +579,7 @@ describe('game views', () => {
     );
 
     for (let n = 3; n <= 5; n++) {
-      game.readyAll().fire('introDone').fire('guessUp').fire('revealDone');
+      game.readyAll().fire('introDone').fire('guessUp').next();
     }
     expect(game.room.phase).toBe('FINAL');
     screen = toView(game.room, 'screen', undefined, GAME_CTX);
@@ -601,7 +614,7 @@ describe('finale views', () => {
         .act({ type: 'player:lockIn', by: idOf(3), ...FAR })
         .act({ type: 'player:lockIn', by: idOf(4), ...FARTHER })
         .fire('allLocked')
-        .fire('revealDone');
+        .next();
     }
     expect(game.room.phase).toBe('FINAL');
     return game;

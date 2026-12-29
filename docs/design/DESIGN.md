@@ -87,7 +87,7 @@ One section per screen in the spec, in flow order. There are no mocks; every lay
 - **Guessing, Name**: gate label top left, timer top right, city name in prompt flaps at the centre (up to 22 cells × 2 rows), tiles along the bottom. No map, no pins.
 - **Guessing, Picture**: as Name with the photo frame instead of the flaps, credit line under it.
 - **Paused**: gate label "Delayed" in `--delayed`, timer stopped, banner "Delayed · the VIP paused the game"; 3-2-1 on resume.
-- **Reveal**: top band with the place name in flaps and the fact line (Picture: 240 px thumbnail and full credit beside it); map 1340 px left, rail 580 px right; map non-interactive, fits target and pins with 80 px padding, max zoom 11. Missed players last on the rail with "—".
+- **Reveal**: top band with the place name in flaps and the fact line (Picture: 240 px thumbnail and full credit beside it); map 1340 px left, rail 580 px right; map non-interactive, fits target and pins with 80 px padding, max zoom 11. Missed players last on the rail with "—". Finished: "Waiting for ★ Mika to press Next", 28 px amber on `--board-panel`, over the map's bottom left corner.
 - **Scoreboard**: full-screen departures board, rows reorder with a 600 ms slide.
 - **Finale**: podium (3rd at 0.6 s, 2nd at 1.8 s, 1st at 3.0 s), boarding passes from 5.0 s (150 ms apart, grid up to 4 × 3), awards from 8.0 s (one per 2.5 s, flap cards), photo-credits line in Picture mode, rematch 3-2-1 overlay. Zero rounds: "No rounds played".
 - **Game ended**: "This game has ended" with a link home.
@@ -100,7 +100,7 @@ One section per screen in the spec, in flow order. There are no mocks; every lay
 - **Intro**: "Round 3 of 10" (and the multiplier) over the map already on the region box, not interactive.
 - **Guessing**: prompt bar 48 px (name, or thumbnail; timer at the right), map filling the space, crosshair, zoom buttons, Lock in 64 px at the bottom. Paused: map covered by the overlay, Lock in disabled.
 - **Locked in**: locked-in boarding pass with the frozen mini map.
-- **Reveal**: face-down card, flips to the result pass when the Screen reaches this player. Missed: "Missed this round · 0". No map.
+- **Reveal**: face-down card, flips to the result pass when the Screen reaches this player. Missed: "Missed this round · 0". No map. Finished: the VIP gets a 64 px primary **Next** under the card, everyone else "Waiting for ★ Mika to press Next".
 - **Scoreboard**: the pass stays, new rank, "Next: Round 4 of 10".
 - **Waiting**: "Next departure" card, "You're in from round 5. You start at 0."
 - **Final**: own finale pass and awards. VIP drawer: Rematch (big), Back to lobby, Players; Cancel during the countdown.

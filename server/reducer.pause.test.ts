@@ -239,14 +239,27 @@ describe('vip:pause in the other timed phases', () => {
       'revealStep',
     );
     expect(next.room.game!.current!.revealedCount).toBe(2);
-    expect(fire(next.room, r.effects, 'revealDone').room.phase).toBe('SCOREBOARD');
+    const finished = fire(next.room, r.effects, 'revealDone').room;
+    expect(finished.phase).toBe('REVEAL');
+    expect(finished.game!.current!.revealStage).toBe('done');
+  });
+
+  it('a pause on a finished reveal leaves it finished: its re-fired steps change nothing', () => {
+    const rv = reveal();
+    const { at } = scheduled(rv.effects, 'revealDone');
+    const done = fire(rv.room, rv.effects, 'revealDone');
+    const r = resumeAll(step(done.room, pause(), at + 1000).room, at + 5000);
+    const again = step(r.room, { ...schedules(r.effects, 'revealStep')[0]!, type: 'timer' }, r.go);
+    expect(again.room.game!.current!.revealStage).toBe('done');
+    const next = step(again.room, { type: 'vip:next', by: idOf(1) }, r.go + 1000);
+    expect(next.room.phase).toBe('SCOREBOARD');
   });
 
   it('SCOREBOARD holds the board, and Ready is refused until the resume', () => {
     const rv = reveal();
-    const sb = fire(rv.room, rv.effects, 'revealDone');
-    expect(sb.room.phase).toBe('SCOREBOARD');
     const at = scheduled(rv.effects, 'revealDone').at;
+    const sb = step(rv.room, { type: 'vip:next', by: idOf(1) }, at);
+    expect(sb.room.phase).toBe('SCOREBOARD');
     const p = step(sb.room, pause(), at + 2000);
     expect(p.room.paused!.remainingMs).toEqual({});
     const ready = (n: number): Action => ({ type: 'player:ready', by: idOf(n) });

@@ -55,6 +55,7 @@ function view({
     region: null,
     round: null,
     myResult: null,
+    revealDone: false,
     readyIds: null,
     notReady: null,
     final: null,

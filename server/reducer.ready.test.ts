@@ -88,6 +88,10 @@ const fire = (room: Room, effects: Effect[], timer: string, at?: number): Step =
   return step(room, { ...s, type: 'timer' }, at ?? s.at);
 };
 
+/** The VIP's Next once the reveal is done. */
+const endReveal = (s: Step): Step =>
+  step(s.room, { type: 'vip:next', by: idOf(1) }, scheduled(s.effects, 'revealDone').at);
+
 /** Players 1…n and a Screen, at SCOREBOARD after round 1 of a game of `rounds`. */
 function scoreboard(n = 3, settings: Partial<GameSettings> = {}): Step {
   let room = createRoom(CODE, T0, 7);
@@ -106,7 +110,7 @@ function scoreboard(n = 3, settings: Partial<GameSettings> = {}): Step {
   let s = step(room, { type: 'vip:start', by: idOf(1), category: category() }, T0 + 100);
   s = fire(s.room, s.effects, 'introDone');
   s = fire(s.room, s.effects, 'guessUp');
-  return fire(s.room, s.effects, 'revealDone');
+  return endReveal(s);
 }
 const S = 2_000_000; // a moment well inside the scoreboard
 
@@ -239,7 +243,7 @@ describe('player:ready', () => {
     s = step(s.room, lockIn(1), S + 5000);
     s = step(s.room, lockIn(2), S + 5100);
     s = fire(s.room, s.effects, 'allLocked');
-    s = fire(s.room, s.effects, 'revealDone');
+    s = endReveal(s);
     expect(s.room.phase).toBe('SCOREBOARD');
     expect(s.room.game!.readyIds).toEqual([]);
   });
@@ -252,7 +256,7 @@ describe('player:ready', () => {
       s = fire(s.room, s.effects, 'allReady');
       s = fire(s.room, s.effects, 'introDone');
       s = fire(s.room, s.effects, 'guessUp');
-      s = fire(s.room, s.effects, 'revealDone');
+      s = endReveal(s);
     }
     expect(s.room.phase).toBe('FINAL');
     expect(s.room.game!.played).toHaveLength(5);

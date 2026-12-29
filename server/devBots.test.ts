@@ -193,10 +193,12 @@ describe('spawnBots', () => {
       expect(lock.lng).toBeLessThanOrEqual(box.east);
     }
 
-    // The human locks in too and the round plays out to the scoreboard, where the bots press
+    // The human locks in too and the round plays out; Next opens the scoreboard, where the bots press
     // Ready 1–3 s in; the human's Ready opens round 2, and the bots plan again.
     expect(await vip.emitWithAck('player:lockIn', { lat: 0, lng: 0 })).toEqual({ ok: true });
-    h.until((r) => r.phase === 'SCOREBOARD');
+    h.until((r) => r.game?.current?.revealStage === 'done');
+    expect(await vip.emitWithAck('vip:next', {})).toEqual({ ok: true });
+    expect(room().phase).toBe('SCOREBOARD');
     await vi.waitFor(() => expect(botTimers).toHaveLength(6));
     for (const t of botTimers.slice(3)) {
       expect(t.ms).toBeGreaterThanOrEqual(1000);

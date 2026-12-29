@@ -300,6 +300,7 @@ export function toView(
           : [],
     },
     myResult: myResult(room, round, me),
+    revealDone: room.phase === 'REVEAL' && round?.revealStage === 'done',
     // SPEC-QUESTION: DECISIONS 70 (the phone's "waiting for" emoji ride along, as stillGuessing's)
     notReady:
       room.phase === 'SCOREBOARD' && room.game

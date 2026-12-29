@@ -85,7 +85,7 @@ const num = (n: number) => n.toLocaleString('en-US');
 /**
  * The phone's polite aria-live line (spec: Assistive technology): phase changes ("Round 3 of 10.
  * Find Osaka."), lock-in ("Locked in.") and the player's own result ("412 kilometres, 812 points."),
- * with the rank from the scoreboard on. Empty where the phone has nothing new to say.
+ * with the rank from the scoreboard on, and whose Next a finished reveal waits for. Empty where the phone has nothing new to say.
  */
 // SPEC-QUESTION: DECISIONS 65 (which phases speak, and the rank waiting for the scoreboard)
 export function announcement(view: PlayerView): string {
@@ -96,7 +96,12 @@ export function announcement(view: PlayerView): string {
       ? `Final. ${ordinal(pass.rank)} of ${view.playerCount}, ${num(pass.total)} points.`
       : 'Final. No rounds played.';
   }
-  if (phase === 'LOBBY' || !round || me.waiting) return '';
+  const next = !view.revealDone
+    ? ''
+    : me.isVip
+      ? 'Press Next.'
+      : view.vipName && `Waiting for ${view.vipName} to press Next.`;
+  if (phase === 'LOBBY' || !round || me.waiting) return next || '';
   const roundOf = `Round ${round.number} of ${round.total}.`;
   if (phase === 'INTRO')
     return [roundOf, multiplierRow(round.multiplier)].filter(Boolean).join(' ');
@@ -115,6 +120,6 @@ export function announcement(view: PlayerView): string {
     myResult?.distanceKm != null
       ? `${formatKm(myResult.distanceKm).replace(/ km$/, ' kilometres')}, ${num(myResult.points)} points`
       : 'Missed this round, 0 points';
-  if (phase === 'REVEAL') return `${result}.`;
+  if (phase === 'REVEAL') return [`${result}.`, next].filter(Boolean).join(' ');
   return `${result}, ${ordinal(me.rank)} of ${view.playerCount}. Next: Round ${round.number + 1} of ${round.total}.`;
 }

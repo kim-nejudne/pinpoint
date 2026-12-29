@@ -128,7 +128,7 @@ export interface RoundResult {
 
 /**
  * The viewer's own row; `closest` because a phone never sees the other rows, and `totalAfter`
- * (their total with this round counted) because totals take the round in only at `revealDone`.
+ * (their total with this round counted) because totals take the round in only when REVEAL ends.
  */
 export type MyResult = RoundResult & { closest: boolean; totalAfter: number };
 
@@ -549,6 +549,7 @@ export interface PlayerView {
       })
     | null;
   myResult: MyResult | null; // only once revealedCount is past the viewer's reveal index
+  revealDone: boolean; // REVEAL: every row is shown, and the VIP's Next moves on
   readyIds: string[] | null; // SCOREBOARD: players who pressed Ready
   /** SCOREBOARD: emoji of connected players not yet Ready, for "Ready · waiting for". */
   notReady: string[] | null;

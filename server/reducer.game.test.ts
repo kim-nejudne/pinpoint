@@ -514,7 +514,15 @@ describe('REVEAL → SCOREBOARD → next round', () => {
     expect(room.game!.current).toMatchObject({ revealStage: 'lines', revealedCount: 2 });
     expect(room.game!.played).toEqual([]);
 
-    const done = fireAt(room, 'revealDone');
+    // The finished reveal holds: nothing is scheduled, and the round is not filed yet.
+    const held = fireAt(room, 'revealDone');
+    expect(held.room.phase).toBe('REVEAL');
+    expect(held.room.game!.current).toMatchObject({ revealStage: 'done', revealedCount: 2 });
+    expect(held.room.game!.played).toEqual([]);
+    expect(held.effects).toEqual([]);
+
+    const doneAt = scheduled(reveal.effects, 'revealDone')!.at;
+    const done = step(held.room, { type: 'vip:next', by: idOf(1) }, doneAt + 60_000);
     ({ room } = done);
     expect(room.phase).toBe('SCOREBOARD');
     expect(room.game!.current).toBeNull();
@@ -524,7 +532,6 @@ describe('REVEAL → SCOREBOARD → next round', () => {
       revealStage: 'done',
       revealedCount: 2,
     });
-    const doneAt = scheduled(reveal.effects, 'revealDone')!.at;
     expect(done.effects).toEqual([]); // the board waits for Ready (or the VIP's Next)
     // Totals now include round 1.
     const view = toView(room, 'screen', undefined, { now: 0, publicUrl: '', categories: [] });
@@ -532,7 +539,7 @@ describe('REVEAL → SCOREBOARD → next round', () => {
       room.game!.played[0]!.results!.find((r) => r.playerId === idOf(1))!.points,
     );
 
-    const next = readyAll(room, doneAt + 1000);
+    const next = readyAll(room, doneAt + 61_000);
     expect(next.room.phase).toBe('INTRO');
     expect(next.room.game!.current).toMatchObject({ number: 2, level: 'easy', multiplier: 1 });
     expect(next.room.game!.usedPlaceIds).toHaveLength(2);
@@ -556,7 +563,9 @@ describe('REVEAL → SCOREBOARD → next round', () => {
       room = step(room, lockIn(2, 3, 3), t + 1).room;
       ({ room, effects } = step(room, lockIn(3, 3, 3), t + 2));
       ({ room, effects } = run(room, effects, 'allLocked'));
-      ({ room, effects } = run(room, effects, 'revealDone'));
+      ({ room } = run(room, effects, 'revealDone'));
+      expect(room.phase).toBe('REVEAL'); // the last round waits for Next too
+      ({ room, effects } = step(room, { type: 'vip:next', by: idOf(1) }, T0 + 100_000 * r - 1));
       if (r < 5) {
         expect(room.phase).toBe('SCOREBOARD');
         ({ room, effects } = readyAll(room, T0 + 100_000 * r));
@@ -595,6 +604,7 @@ describe('vipGone across rounds', () => {
     room = step(room, lockIn(2), T0 + 5100).room;
     ({ room, effects } = run(room, effects, 'guessUp'));
     ({ room } = run(room, effects, 'revealDone'));
+    ({ room } = step(room, { type: 'vip:next', by: idOf(1) }, T0 + 50_000));
     ({ room } = readyAll(room, T0 + 100_000));
     expect(room.game!.current!.number).toBe(2);
     const gone = scheduled(dropped.effects, 'vipGone')!;
