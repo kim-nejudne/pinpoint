@@ -156,7 +156,7 @@ M1 delivers the thinnest playable game: a Screen and phones in a room, the cross
 
 - [x] F62 Ready before the next round
 - [ ] F63 Vivid atlas map
-  - Spec: Map tiles, Player view `/play/:code`, Screen view `/screen/:code` (as amended by DECISIONS "Proposed spec changes": Vivid atlas map)
+  - Spec: Map tiles; Look and tokens; Player view `/play/:code`; Screen view `/screen/:code`; Security
   - Depends: F62
   - Done when:
     - `GET /api/config` gives CARTO's label-free vector style URL (`gl/voyager-nolabels-gl-style/style.json`) with the key, null without one; the fallback entry is unchanged; the key still reaches the browser only through `/api/config` and is redacted from logs
