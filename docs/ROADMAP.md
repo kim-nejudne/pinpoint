@@ -155,6 +155,21 @@ M1 delivers the thinnest playable game: a Screen and phones in a room, the cross
 ## M9 — After launch
 
 - [x] F62 Ready before the next round
+- [ ] F63 Vivid atlas map
+  - Spec: Map tiles, Player view `/play/:code`, Screen view `/screen/:code` (as amended by DECISIONS "Proposed spec changes": Vivid atlas map)
+  - Depends: F62
+  - Done when:
+    - `GET /api/config` gives CARTO's label-free vector style URL (`gl/voyager-nolabels-gl-style/style.json`) with the key, null without one; the fallback entry is unchanged; the key still reaches the browser only through `/api/config` and is redacted from logs
+    - `useLeafletMap` stays the one map hook (gestures, clamping, `getCenter`, pins and lines unchanged) and draws CARTO through MapLibre inside Leaflet (`maplibre-gl`, `@maplibre/maplibre-gl-leaflet`), loaded only when the CARTO style is used; every map gets it: phones, Screen, admin
+    - Only the tile source is taken from CARTO's style (its URL is versioned, so it is read at runtime); the layers are Pinpoint's own: land, water, rivers, country borders, province borders from zoom 4. No text, sprite, road, building or built-up-area layer; a test over the style's layers asserts it
+    - Colours: water `#7CC4E8`, land `#CFE3A4`, coastline `#3E86AC`, borders `#8A7F5C` (provinces fainter). `scripts/render-fallback-tiles.ts` uses the same ones, and the map container's background is the water colour, so loading never flashes black
+    - The switch to the fallback tiles covers the style failing to load, 4 tile errors in 10 s with none loaded, and a browser without WebGL 2; the "Simplified map" badge shows as today
+    - The CSP allows exactly what this needs (`connect-src` to `basemaps.cartocdn.com` and its subdomains, the worker), with no `unsafe-eval` and no new script host
+    - Crosshair: 4 px amber arms on a 10 px `--board-bg` outline, still 44 px with a clear centre. Reveal lines get a `--board-bg` edge, so the pale player colours read on land and sea; the draw animation still works. The target ring reads on both
+    - Attribution "© OpenStreetMap contributors © CARTO" is still visible on every map; `docs/design/DESIGN.md` (Crosshair, MapView, Reveal) and the smoke script's tile check match the new map
+    - The data one phone downloads in a World round is measured and written in PROGRESS (vector tiles are 35-185 KB each, against a few KB for today's images)
+    - Kim check: with the live key, a real iPhone and Android phone and the TV show the vivid map, pan and pinch smoothly, and a small region (Tuscany) shows rivers and province borders but no roads
+  - Tests: tile config (vector style with the key, null without; key redacted); map style (allowed layers only, colours); fallback switch (style error, tile errors, no WebGL); CSP header; `MapView`, `RevealMap` and `Crosshair` (line edge, attribution, badge); fallback tile colours; the leak test unchanged; e2e still passes on the fallback tiles, offline
 
 ## Bugs
 

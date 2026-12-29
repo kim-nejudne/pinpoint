@@ -102,3 +102,16 @@ None open: the spec's four questions were settled at the spec review on 2026-11-
   - Role views (F62, DECISIONS 70): the SCOREBOARD PlayerView also carries `notReady`, the emoji of connected players not yet ready.
   - Client to server: add "`player:ready` | Player | `{}` | SCOREBOARD only; refused while paused".
   - Defaults chosen here (Kim may change): Ready is final (no un-ready); waiting mid-game joiners count, since they play the next round; disconnected players never block; with nobody connected the board holds; dev bots press Ready 1–3 s into the scoreboard.
+- Vivid atlas map (F63, Kim's request 2026-12-29). The map changes from near-black to blue sea and green land, on every map; the rest of the game stays dark. This replaces a **[decided]** item (the unlabelled dark map). Kim applies these to `docs/spec.md`:
+  - Decisions table, Map row: replace "An unlabelled dark raster tile map. **[decided]** CARTO `dark_nolabels`" with "An unlabelled, vividly coloured map (blue sea, green land). **[decided]** CARTO vector tiles in Pinpoint's own colours".
+  - Architecture diagram: replace "CARTO dark_nolabels tiles" with "CARTO vector tiles".
+  - Stack table, Map row: replace "Raster tiles, pinch zoom, a CSS crosshair overlay. Light (about 40 KB gzipped)" with "Pinch zoom, a CSS crosshair overlay (about 40 KB gzipped). CARTO's vector tiles are drawn by MapLibre GL inside Leaflet (about 415 KB gzipped, loaded only when they are used)".
+  - Map tiles, first paragraph: replace with "**[decided]** (2026-12-29) Primary: **CARTO vector tiles**, from the source in `https://basemaps.cartocdn.com/gl/voyager-nolabels-gl-style/style.json?key=<key>`, drawn with Pinpoint's own layers: land `#CFE3A4`, water and rivers `#7CC4E8`, coastline `#3E86AC`, country borders `#8A7F5C`, fainter province borders from zoom 4. No labels at any zoom, and no roads, buildings or built-up areas, because they point to cities."
+  - Map tiles, key bullet: replace "raster tiles need an API key" with "tiles need an API key"; the same key and the same 5,000,000 a month cover vector tiles.
+  - Map tiles, Budget: vector tiles are 512 px, so a view takes fewer of them, but each is 35-185 KB; F63 measures a round and updates the figures.
+  - Map tiles, Fallback colours: replace with "water `#7CC4E8`, land `#CFE3A4`, coastline `#3E86AC` at 1 px, country borders `#8A7F5C` at 0.75 px. No text."
+  - Map tiles, When the fallback is used: add "The browser has no WebGL 2, or CARTO's style fails to load."
+  - Player view, crosshair: replace "a 2 px `--board-bg` outline" with "4 px arms and a 3 px `--board-bg` outline".
+  - Screen view, Reveal: add "Lines have a `--board-bg` edge, so every player colour reads on land and sea."
+  - Security headers: add CARTO's basemap hosts to `connect-src`, and the MapLibre worker.
+  - Considered and rejected: Voyager's image tiles (pale; CARTO's terms don't say whether recolouring them is allowed), satellite imagery (no borders, a new Esri account), and a map drawn only from Natural Earth (nothing inland on small regions).
