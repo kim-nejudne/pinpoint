@@ -177,7 +177,8 @@ function RoundMap({
           </>
         )}
       </div>
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      {/* No page pinch zoom here: in the intro, touches fall through the inert map to this box. */}
+      <div className="relative flex min-h-0 flex-1 touch-pan-y flex-col">
         <div inert={intro} className="flex min-h-0 flex-1 flex-col">
           <MapView
             box={box}
@@ -415,7 +416,7 @@ function MiniMap({
   }, [map, lock.lat, lock.lng, zoom, me.color, me.emoji]);
 
   return (
-    <div className="relative h-[180px] overflow-hidden rounded-button">
+    <div className="relative h-[180px] touch-pan-y overflow-hidden rounded-button">
       <div
         ref={ref}
         role="img"

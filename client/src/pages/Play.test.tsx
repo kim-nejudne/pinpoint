@@ -399,6 +399,17 @@ describe('Play', () => {
       expect(maps.at(-1)!.options.maxBoundsViscosity).toBe(1);
     });
 
+    it('B02: a pinch on the intro or on the locked-in map never zooms the page', async () => {
+      await inGame(gameView('INTRO'));
+      // Touches fall through the inert map to its parent, so the parent has to refuse the pinch.
+      const inert = screen.getByRole('application').closest('[inert]')!;
+      expect(inert.parentElement!.className).toContain('touch-pan-y');
+      const myLock = { lat: 34.7, lng: 135.5 };
+      socket.fire('state', gameView('GUESSING', { endsAt: NOW + 12_000, myLock }));
+      const pin = screen.getByRole('img', { name: 'Your pin' });
+      expect(pin.parentElement!.className).toContain('touch-pan-y');
+    });
+
     it('keeps the same map into guessing, with the prompt bar and the timer', async () => {
       await inGame(gameView('INTRO'));
       const map = maps.at(-1);

@@ -57,8 +57,23 @@ Things only Kim can do: real devices, real accounts and keys, live third-party s
 - [ ] F60: backup restore drill. After the first night's backup (03:17), as root on the droplet run the "Restore drill" block in `pinpoint/README.md` (Data and backups) · `/api/categories` on port 3099 lists the live categories and both photo counts match; the drill container and `/tmp/pinpoint-drill` are gone afterwards
 - [ ] F60: launch categories (spec Milestones item 11). With the Anthropic key, `WIKIMEDIA_CONTACT` and the admin hash set, at https://pinpoint.kimnejudne.dev/admin generate, review and publish all three levels of World, Europe, Asia, Africa, the Americas, Oceania, United States, Japan, Scandinavia and Tuscany (30 levels, two days at the default limit of 20) · the lobby's category picker lists all ten, and "No destinations yet" is gone
 - [ ] F62: at https://pinpoint.kimnejudne.dev open **Show** on the laptop on the TV and join from three real phones (an Android one for the buzz), start a 5-round game and let round 1 reveal · each phone shows a full-width amber **Ready** under its pass with "Next: Round 2 of 5", and the TV board shows "WAITING FOR 3 TO PRESS READY" and does not move on; tap Ready on one phone · a short buzz on Android (none on iPhone), the button becomes "Ready · waiting for" and the other two emoji, the TV row gets a READY label and the line reads 2; tap the other two · "ALL ABOARD" and round 2 opens about a second after the last tap. Next round, as VIP press Next in the ★ drawer with nobody ready · round 3 opens at once; pause on the scoreboard · Ready is disabled until the 3-2-1 ends. The READY label and the line read from about 5 m
+- [ ] B02: after the next deploy, at https://pinpoint.kimnejudne.dev join a game from an iPhone (Safari) and an Android phone (Chrome). Pinch the map in the lobby, during the "Round 1 of 5" intro, while guessing, and on the small map after **Lock in** · the page never zooms; the lobby and guessing maps zoom, the intro and small maps stay still
 
 <!-- entries below, newest first -->
+
+## B02 — Pinching the map zooms the browser (2026-12-29)
+**What changed:**
+- `client/src/components/PlayGame.tsx`: the box around the round's map and the locked-in card's small map get `touch-action: pan-y`. During the intro the map is `inert`, so touches fell through to that box, which allowed page zoom; the small map never blocked it.
+
+**Decisions:** DECISIONS 71.
+
+**New dependencies:** none.
+
+**Tests:** `Play.test.tsx` (both boxes carry the class; failed before the fix). A two-finger Chromium scenario (`.playtest/B02/`, local) showed the page at 5× on the intro and the small map before, 1× after, and the guessing map still zooming. `npm run format:check`, `lint`, `typecheck`, `test` and `build` pass.
+
+**Notes for next session:** iOS Safari is only checkable on a device (the Kim check).
+
+**How to try it:** `npm run dev`, join from a phone, start a round and pinch the map during the intro.
 
 ## F62 — Ready before the next round (2026-12-11)
 **What changed:**

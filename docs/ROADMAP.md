@@ -159,6 +159,7 @@ M1 delivers the thinnest playable game: a Screen and phones in a room, the cross
 ## Bugs
 
 - [x] B01 Generation fails while Wikidata lags
+- [x] B02 Pinching the map zooms the browser
 
 ## Backlog
 
