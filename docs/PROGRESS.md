@@ -62,6 +62,22 @@ Things only Kim can do: real devices, real accounts and keys, live third-party s
 
 <!-- entries below, newest first -->
 
+## B03 — Generating World fails with "no usable box" (2026-12-29)
+**What changed:**
+- `server/generate/writer.ts`: a first level's box is cut to what the web map can show (±85.0511°, at most 360° wide) before `boxSchema` checks it, and the request spells out the box for the whole world.
+
+**Cause:** likely, not proven: the server doesn't keep the refused reply. A box for the whole world that reaches the poles (−90 to 90) or passes 360° fails `boxSchema`, and the prompt never gave the limits.
+
+**Decisions:** DECISIONS 74.
+
+**New dependencies:** none.
+
+**Tests:** `writer.test.ts` (a pole-to-pole box and one more than once round are cut to the map, which failed before the fix; a box past the antimeridian is untouched; the request names the World box). `npm run format:check`, `lint`, `typecheck`, `test` and `build` pass.
+
+**Notes for next session:** no real key was used, so the live proof is Kim generating World after the deploy.
+
+**How to try it:** after the deploy, at https://pinpoint.kimnejudne.dev/admin/generate, generate "World".
+
 ## F64 — Next after the reveal (2026-12-29)
 **What changed:**
 - `server/reducer.ts`: `revealDone` no longer ends REVEAL. It sets `revealStage` to `done` and the reveal holds, in the last round too, until `vip:next` (or End game or Skip round). A `revealStep` fired again after a pause leaves a finished reveal finished.

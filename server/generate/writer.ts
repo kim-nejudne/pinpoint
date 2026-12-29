@@ -5,7 +5,7 @@
 // `writerItemSchema` and a first level's extras with `writerFirstLevelSchema`, dropping what fails.
 
 import { z } from 'zod';
-import { FACT_MAX, PLACE_NAME_MAX } from '#shared/constants.js';
+import { FACT_MAX, MAX_LAT, PLACE_NAME_MAX } from '#shared/constants.js';
 import { boxSchema, categoryEmojiSchema, labelStyleSchema } from '#shared/schemas.js';
 import type { Difficulty } from '#shared/types.js';
 import {
@@ -58,7 +58,7 @@ export function asData(text: string): string {
 }
 
 export const FIRST_LEVEL_REQUEST = `This is the category's first level, so also give:
-- "box": the region's bounding box in degrees ("south", "west", "north", "east"), generous enough to hold every place the region could produce. When the region crosses the antimeridian, give "east" above 180.
+- "box": the region's bounding box in degrees ("south", "west", "north", "east"), generous enough to hold every place the region could produce. When the region crosses the antimeridian, give "east" above 180. For the whole world, give south -58, west -180, north 78, east 180.
 - "emoji": a single emoji players would recognise for the region at a glance.
 - "labelStyle": "city" when the whole region is inside one country, else "cityCountry".`;
 
@@ -162,9 +162,20 @@ export const writerItemSchema = z.object({
   fact: z.string().trim().min(1).max(FACT_MAX),
 });
 
+/** A box to the poles or more than once round (the whole world) is cut to what the map can show. */
+const writtenBoxSchema = z
+  .object({ south: z.number(), west: z.number(), north: z.number(), east: z.number() })
+  .transform((b) => ({
+    south: Math.max(b.south, -MAX_LAT),
+    west: b.west,
+    north: Math.min(b.north, MAX_LAT),
+    east: Math.min(b.east, b.west + 360),
+  }))
+  .pipe(boxSchema);
+
 /** A first level's proposals; each is ignored on its own when it fails. */
 export const writerFirstLevelSchema = z.object({
-  box: boxSchema,
+  box: writtenBoxSchema,
   emoji: categoryEmojiSchema,
   labelStyle: labelStyleSchema,
 });

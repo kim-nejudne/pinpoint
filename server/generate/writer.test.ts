@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FACT_MAX } from '#shared/constants.js';
+import { FACT_MAX, MAX_LAT } from '#shared/constants.js';
 import type { ModelReply, StreamingClient } from './anthropic.js';
 import { GenerationError, type WriteRequest } from './generator.js';
 import {
@@ -185,6 +185,27 @@ describe('writer reply schemas', () => {
         box: { south: 46, west: 122, north: 24, east: 146 },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("a first level's box for the whole world", () => {
+  const box = (b: object) => writerFirstLevelSchema.shape.box.safeParse(b).data;
+
+  it('is cut to the web map when it reaches the poles or goes round more than once', () => {
+    const map = { south: -MAX_LAT, west: -180, north: MAX_LAT, east: 180 };
+    expect(box({ south: -90, west: -180, north: 90, east: 180 })).toEqual(map);
+    expect(box({ south: -90, west: -180, north: 90, east: 540 })).toEqual(map);
+  });
+
+  it('leaves a box inside the map alone, past the antimeridian too', () => {
+    const fiji = { south: -21, west: 176, north: -12, east: 182 };
+    expect(box(fiji)).toEqual(fiji);
+  });
+
+  it('is spelled out in the request', () => {
+    expect(writerPrompt(request({ box: null, first: true }))).toContain(
+      'For the whole world, give south -58, west -180, north 78, east 180.',
+    );
   });
 });
 
