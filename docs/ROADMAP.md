@@ -163,6 +163,7 @@ M1 delivers the thinnest playable game: a Screen and phones in a room, the cross
 - [x] B01 Generation fails while Wikidata lags
 - [x] B02 Pinching the map zooms the browser
 - [x] B03 Generating World fails with "no usable box"
+- [x] B04 One failed Wikimedia call fails a whole level
 
 ## Backlog
 

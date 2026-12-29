@@ -147,6 +147,36 @@ describe('createWikimediaClient', () => {
     expect(sleeps.filter((ms) => ms >= 1000)).toEqual([2000, 5000, 10000]);
   });
 
+  it('retries any other server error, a dropped connection and an answer cut short', async () => {
+    const cut = () =>
+      new Response(
+        new ReadableStream({
+          start: (body) => body.error(new DOMException('timed out', 'TimeoutError')),
+        }),
+      );
+    const dropped = () => {
+      throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } });
+    };
+    const { client, calls, sleeps } = harness([busy(502), dropped, cut]);
+    await expect(client.entitiesById(['Q1'])).resolves.toEqual({});
+    expect(calls).toHaveLength(4);
+    expect(sleeps.filter((ms) => ms >= 1000)).toEqual([2000, 5000, 10000]);
+  });
+
+  it("keeps an unreadable answer's text out of the error", async () => {
+    const html = () => new Response('<html>Himeji</html>');
+    const { client } = harness([html, html, html, html]);
+    await expect(client.entitiesById(['Q1'])).rejects.toThrow(
+      new WikimediaError('Wikimedia request failed after 3 retries: unreadable answer'),
+    );
+  });
+
+  it('does not retry a 4xx, which asking again would not change', async () => {
+    const { client, calls } = harness([busy(404)]);
+    await expect(client.entitiesById(['Q1'])).rejects.toMatchObject({ status: 404 });
+    expect(calls).toHaveLength(1);
+  });
+
   it('honours Retry-After in seconds or as a date, and succeeds on a retry', async () => {
     const { client, calls, sleeps } = harness([
       busy(429, '7'),
@@ -199,17 +229,17 @@ describe('createWikimediaClient', () => {
     expect(calls).toHaveLength(0);
   });
 
-  it('turns a network failure into a WikimediaError', async () => {
+  it('turns a network failure that outlasts the retries into a WikimediaError', async () => {
     const client = createWikimediaClient({
       contact: 'kim@example.test',
       fetch: (async () => {
-        throw new TypeError('fetch failed');
+        throw new TypeError('fetch failed', { cause: { code: 'ECONNRESET' } });
       }) as typeof fetch,
       now: () => 0,
       sleep: async () => {},
     });
     await expect(client.ask('ASK {}')).rejects.toThrow(
-      new WikimediaError('Wikimedia request failed: fetch failed'),
+      new WikimediaError('Wikimedia request failed after 3 retries: fetch failed ECONNRESET'),
     );
   });
 

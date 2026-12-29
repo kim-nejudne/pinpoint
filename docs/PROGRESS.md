@@ -59,8 +59,29 @@ Things only Kim can do: real devices, real accounts and keys, live third-party s
 - [ ] F62: at https://pinpoint.kimnejudne.dev open **Show** on the laptop on the TV and join from three real phones (an Android one for the buzz), start a 5-round game and let round 1 reveal · each phone shows a full-width amber **Ready** under its pass with "Next: Round 2 of 5", and the TV board shows "WAITING FOR 3 TO PRESS READY" and does not move on; tap Ready on one phone · a short buzz on Android (none on iPhone), the button becomes "Ready · waiting for" and the other two emoji, the TV row gets a READY label and the line reads 2; tap the other two · "ALL ABOARD" and round 2 opens about a second after the last tap. Next round, as VIP press Next in the ★ drawer with nobody ready · round 3 opens at once; pause on the scoreboard · Ready is disabled until the 3-2-1 ends. The READY label and the line read from about 5 m
 - [ ] B02: after the next deploy, at https://pinpoint.kimnejudne.dev join a game from an iPhone (Safari) and an Android phone (Chrome). Pinch the map in the lobby, during the "Round 1 of 5" intro, while guessing, and on the small map after **Lock in** · the page never zooms; the lobby and guessing maps zoom, the intro and small maps stay still
 - [ ] F63: after the next deploy, at https://pinpoint.kimnejudne.dev open **Show** on the laptop on the TV and join from a real iPhone (Safari) and an Android phone (Chrome). Play a World round, then a round on a small region (Tuscany, or the smallest category you have), panning and pinching a lot · every map is blue sea and green land with no "Simplified map" badge; pan and pinch are smooth; no black flash while loading; zoomed in, the small region shows rivers and the faint borders between regions (Tuscany and its neighbours, not Pisa and Siena) but no roads, towns or names; on the TV every player's line and the amber target ring read from the sofa. Then open a level's review in the admin on the laptop and scroll through it · every card's small map is drawn
+- [ ] B04: after the next deploy, sign in at https://pinpoint.kimnejudne.dev/admin/generate and generate "World" with all three levels · each level finishes. If one fails, copy the whole message, including the text after "Reason:".
 
 <!-- entries below, newest first -->
+
+## B04 — One failed Wikimedia call fails a whole level (2026-12-30)
+**What changed:**
+- `server/generate/wikimedia.ts`: the three retries (after 2, 5 and 10 s, or `Retry-After`) now also cover any 5xx and a connection that fails, times out or is cut short. Only 429, 503 and maxlag were retried before.
+- `server/photos.ts`: a photo Commons keeps answering 500 for is skipped for the next candidate; it used to fail the level.
+- `server/generate/pipeline.ts`: the failure text ends with "Reason: …", the client's own message.
+
+**Cause:** likely, not proven: the server kept no reason for the failure. Checked on 2026-12-30: Wikidata was up; 70 well-known World places went through the resolver without an unreadable answer; and Wikimedia's limit for an identified client is 200 calls a minute (10 for an unidentified one), which the one-at-a-time queue should stay under and which was already retried.
+
+**Decisions:** DECISIONS 75, plus proposed spec changes.
+
+**New dependencies:** none.
+
+**Tests:** `wikimedia.test.ts` (a 502, a dropped connection and a cut answer are retried, which failed before the fix; a 404 is not; a network failure that outlasts the retries; an unreadable answer stays out of the text), `photos.test.ts` (a lasting 500 is skipped), `generator.test.ts` (the reason in the message). `npm run format:check`, `lint`, `typecheck`, `test` and `build` pass.
+
+**Reviews:** spec-checker: PASS WITH FIXES, applied (the Kim check, SPEC-QUESTION comments, row 49, the unreadable-answer test, the lasting 500).
+
+**Notes for next session:** if World fails again, the message now names the reason. Commons failures carry the same "Wikidata isn't answering" text, as before.
+
+**How to try it:** after the deploy, generate "World" at https://pinpoint.kimnejudne.dev/admin/generate.
 
 ## B03 — Generating World fails with "no usable box" (2026-12-29)
 **What changed:**

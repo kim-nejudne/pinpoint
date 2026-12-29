@@ -45,7 +45,7 @@ export const THUMB_WIDTH = 1280;
 export const REQUEST_GAP_MS = 100;
 /** The longest `Retry-After` honoured, so one odd header cannot stall a job for an hour. */
 export const RETRY_AFTER_MAX_MS = 60_000;
-/** Waits before the 1st, 2nd and 3rd retry of a 429 or 503 without `Retry-After`. */
+/** Waits before the 1st, 2nd and 3rd retry when the answer has no `Retry-After`. */
 export const RETRY_DELAYS_MS = [2000, 5000, 10000] as const;
 const TIMEOUT_MS = 30_000;
 
@@ -90,6 +90,13 @@ export function isWikimediaFileUrl(url: string): boolean {
   }
 }
 
+/** Why a request failed, without the answer's text: a JSON error quotes it. */
+function failureText(error: unknown): string {
+  if (error instanceof SyntaxError) return 'unreadable answer';
+  const { message, cause } = error as Error & { cause?: { code?: unknown } };
+  return typeof cause?.code === 'string' ? `${message} ${cause.code}` : message;
+}
+
 export interface WikimediaOptions {
   /** `WIKIMEDIA_CONTACT`; the client refuses to exist without it. */
   contact: string | null;
@@ -121,34 +128,43 @@ export function createWikimediaClient(options: WikimediaOptions): WikimediaClien
         headers: { ...headers, Accept: accept },
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-    } catch (error) {
-      throw new WikimediaError(`Wikimedia request failed: ${(error as Error).message}`);
     } finally {
       lastEnd = now();
     }
   }
 
-  /** Fetches with retries; `read` turns a response into a value, or 'retry' for a maxlag answer. */
+  /**
+   * Fetches, retrying whatever may pass by itself: 429, any 5xx, maxlag, and a connection that
+   * fails, times out or is cut short. `read` turns a response into a value, or 'retry' for maxlag.
+   */
+  // SPEC-QUESTION: DECISIONS 75 (the spec retries 429 and 503 only)
   async function request<T>(
     url: string,
     accept: string,
     read: (response: Response) => Promise<T | 'retry'>,
   ): Promise<T> {
     for (let retry = 0; ; retry++) {
-      const response = await attempt(url, accept);
-      const busy = response.status === 429 || response.status === 503;
-      const value = busy ? 'retry' : await read(response);
-      if (value !== 'retry') return value;
-      if (retry >= RETRY_DELAYS_MS.length) {
-        throw new WikimediaError(
+      let failure: WikimediaError;
+      let wait: number | null = null;
+      try {
+        const response = await attempt(url, accept);
+        const busy = response.status === 429 || response.status >= 500;
+        const value = busy ? 'retry' : await read(response);
+        if (value !== 'retry') return value;
+        failure = new WikimediaError(
           `Wikimedia is busy (${response.status === 200 ? 'maxlag' : `HTTP ${response.status}`}) after ${RETRY_DELAYS_MS.length} retries`,
           response.status,
         );
+        wait = retryAfterMs(response.headers.get('Retry-After'), now());
+        if (!response.bodyUsed) await response.body?.cancel();
+      } catch (error) {
+        if (error instanceof WikimediaError) throw error; // `read`'s own refusal: asking again won't help
+        failure = new WikimediaError(
+          `Wikimedia request failed after ${RETRY_DELAYS_MS.length} retries: ${failureText(error)}`,
+        );
       }
-      if (!response.bodyUsed) await response.body?.cancel();
-      await sleep(
-        retryAfterMs(response.headers.get('Retry-After'), now()) ?? RETRY_DELAYS_MS[retry]!,
-      );
+      if (retry >= RETRY_DELAYS_MS.length) throw failure;
+      await sleep(wait ?? RETRY_DELAYS_MS[retry]!);
     }
   }
 

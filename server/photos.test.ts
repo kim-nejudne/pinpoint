@@ -167,6 +167,16 @@ describe('fetchPhoto', () => {
     expect(photo.id).not.toMatch(/candidate|himeji/i);
   });
 
+  it('skips a file Commons answers 500 for, retries and all, instead of failing the level', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pinpoint-photos-'));
+    const files = {
+      'https://upload.wikimedia.org/c1.jpg': 500,
+      'https://upload.wikimedia.org/c2.jpg': await taggedJpeg(),
+    };
+    const got = await fetchPhoto([candidate(1), candidate(2)], client(files), dir);
+    expect(got).toMatchObject({ photo: { commonsFile: 'File:Candidate 2.jpg' } });
+  });
+
   it('drops "No usable photo" when no candidate works, and throws on a Commons outage', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'pinpoint-photos-'));
     expect(await fetchPhoto([], client({}), dir)).toEqual({ drop: DROP.noPhoto });

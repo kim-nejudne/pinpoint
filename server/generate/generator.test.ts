@@ -589,7 +589,7 @@ describe('generateLevel', () => {
     });
   });
 
-  it("ends the level with Wikidata's outage message and the spend so far", async () => {
+  it("ends the level with Wikidata's outage message, the reason and the spend so far", async () => {
     const down: WikimediaClient = {
       ...wikimedia(),
       entitiesByTitle: () => Promise.reject(new WikimediaError('Wikidata answered HTTP 503', 503)),
@@ -602,7 +602,7 @@ describe('generateLevel', () => {
     });
     await expect(failed).rejects.toThrow(GenerationError);
     await expect(failed).rejects.toMatchObject({
-      message: WIKIDATA_DOWN,
+      message: `${WIKIDATA_DOWN} Reason: Wikidata answered HTTP 503.`,
       usage: { costUsd: 0.01 },
     });
   });

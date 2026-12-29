@@ -283,7 +283,8 @@ export async function generateLevel(request: LevelRequest, deps: LevelDeps): Pro
     // A cancel (F42) stays a cancel, not a failure.
     if (deps.signal?.aborted) throw err;
     if (err instanceof WikimediaError) {
-      throw new GenerationError(WIKIDATA_DOWN, usage, { cause: err });
+      // SPEC-QUESTION: DECISIONS 75 (the reason after the spec's text)
+      throw new GenerationError(`${WIKIDATA_DOWN} Reason: ${err.message}.`, usage, { cause: err });
     }
     if (err instanceof GenerationError) {
       throw new GenerationError(err.message, addUsage(usage, err.usage), { cause: err });

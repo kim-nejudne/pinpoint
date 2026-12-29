@@ -86,13 +86,17 @@ export function commonsPageUrl(commonsFile: string): string {
   return `https://commons.wikimedia.org/wiki/${path}`;
 }
 
-/** A download that failed for this file only (gone, refused), not because Commons is down. */
+/**
+ * A download that failed for this file only, not because Commons is down: gone, refused, or a
+ * thumbnail Commons can't render (a 500 that outlasts the client's retries).
+ */
+// SPEC-QUESTION: DECISIONS 75 (a lasting 500 is the file's; 502, 503 and 504 stay an outage)
 function fileFailed(err: unknown): boolean {
   return (
     err instanceof WikimediaError &&
     err.status !== undefined &&
     err.status >= 400 &&
-    err.status < 500 &&
+    err.status <= 500 &&
     err.status !== 429
   );
 }
@@ -111,7 +115,7 @@ export type SignCheck = (candidate: PhotoCandidate, thumb: Buffer) => Promise<bo
 
 /**
  * One candidate downloaded and encoded, or null when that file failed (gone, refused, not an
- * image); a Commons outage (5xx, busy, network) throws.
+ * image, a lasting 500); a Commons outage (502 to 504, busy, network) throws.
  */
 export async function downloadCandidate(
   candidate: PhotoCandidate,
