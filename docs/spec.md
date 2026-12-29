@@ -34,7 +34,7 @@ Pinpoint is a geography party game. The **Screen** (a laptop on a TV) shows a ci
 | Targets | **[decided]** Points only: cities and compact landmarks. Never countries, states or other areas. |
 | Scoring | **[decided]** Up to 1000 per round by great-circle distance, scaled to the region; a bullseye scores 1000; the last rounds are multiplied; no speed bonus. |
 | Categories | **[decided]** Built-in only, curated by one super-admin. Claude writes places; Wikidata gives coordinates; Wikimedia Commons gives photos. |
-| Map | **[decided]** An unlabelled dark raster tile map. **[decided]** CARTO `dark_nolabels` with a website-restricted, non-commercial key, and self-rendered Natural Earth tiles as the fallback (see Map tiles). |
+| Map | **[decided]** An unlabelled, vividly coloured map (blue sea, green land). **[decided]** CARTO vector tiles in Pinpoint's own colours, with a website-restricted, non-commercial key, and self-rendered Natural Earth tiles as the fallback (see Map tiles). |
 | Look | **[decided]** An airport departures board: split-flap letters, amber on near-black, boarding-pass cards. |
 
 ## Roles and devices
@@ -84,7 +84,7 @@ flowchart LR
     C[("DATA_DIR · disk<br/>categories.json, photos/, generation-history.jsonl")]
     J["Generation jobs<br/>Sonnet writes · Wikidata/Commons resolve · Haiku checks"]
   end
-  T[("CARTO dark_nolabels tiles")]
+  T[("CARTO vector tiles")]
   W[("Wikidata · Wikimedia Commons")]
   X[("Claude API")]
   P & V & S -- WebSocket --> G --> R --> M
@@ -102,7 +102,7 @@ flowchart LR
 | Runtime | Node 24, TypeScript `strict: true` | Shared types and zod schemas in `shared/` |
 | Server | Express 5, Socket.IO 4 | One instance only: rooms are in memory |
 | Client | React 19 + Vite, React Router, Tailwind CSS 4, Zustand holding the latest snapshot | Phone-first; the Screen scales from a 1920×1080 design |
-| Map | Leaflet 1.9, used directly through a small `useLeafletMap` hook (no react-leaflet) | Raster tiles, pinch zoom, a CSS crosshair overlay. Light (about 40 KB gzipped) |
+| Map | Leaflet 1.9, used directly through a small `useLeafletMap` hook (no react-leaflet) | Pinch zoom, a CSS crosshair overlay (about 40 KB gzipped). CARTO's vector tiles are drawn by MapLibre GL inside Leaflet (about 415 KB gzipped, loaded only when they are used) |
 | Validation | zod 4 | Every socket payload and HTTP body, on the server; the same schemas on the client |
 | Images | `sharp` (server only) | Re-encodes Commons photos to WebP and strips all metadata |
 | Generation | `@anthropic-ai/sdk` | `claude-sonnet-5-5` writes, `claude-haiku-5-5` checks with web search, as in Buzzr |
@@ -138,11 +138,11 @@ pinpoint/
 
 ### Map tiles
 
-**[decided]** (2026-11-07, after Stadia Maps was checked: no dark no-labels raster style, and 200,000 free tiles a month) Primary: **CARTO `dark_nolabels`** raster tiles, `https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png?key=<key>`. It is the requested look: near-black land, dark water, faint coastlines and country borders, state and province borders from about zoom 4, and no labels at any zoom.
+**[decided]** (2026-12-29) Primary: **CARTO vector tiles**, from the source in `https://basemaps.cartocdn.com/gl/voyager-nolabels-gl-style/style.json?key=<key>`, drawn with Pinpoint's own layers: land `#CFE3A4`, water and rivers `#7CC4E8`, coastline `#3E86AC`, country borders `#8A7F5C`, fainter province borders from zoom 4. No labels at any zoom, and no roads, buildings or built-up areas, because they point to cities.
 
 What CARTO's terms mean here (checked 2026-11-07 at `docs.carto.com/faqs/carto-basemaps` and `carto.com/legal/basemap-terms`):
 
-- Since 25 September 2026 raster tiles need an API key (`key` query parameter). A key is free. A key is therefore unavoidable for CARTO.
+- Since 25 September 2026 tiles need an API key (`key` query parameter). A key is free. A key is therefore unavoidable for CARTO.
 - Pinpoint is Non-Commercial Use under §1.g (personal, free, no ads, not run by a business). The free limit is 5,000,000 tile requests per UTC calendar month (§12.c). Kim registers the key as non-commercial.
 - §9.c.3 forbids proxying or caching tiles on the server, and §9.c.1 forbids bulk downloading. So the browser must fetch tiles from CARTO directly, and **the key reaches the browser** inside the tile URL. This is the one place where "the key lives only in the server env" cannot fully hold. **[decided]** Kim accepts it (2026-11-07): the worst case is a used-up monthly quota, which costs nothing and switches maps to the fallback tiles.
 - Browser caching is allowed for up to 30 days (§9.c.2). Pinpoint adds no service worker or other tile cache of its own.
@@ -156,21 +156,22 @@ How the key is handled:
 - Pages send `Referrer-Policy: strict-origin-when-cross-origin`, so tile requests carry the origin the website restriction needs. Never `no-referrer`.
 - The key is never logged. Request logging redacts any `key=` query parameter.
 
-Budget: a phone shows about 10 tiles per view and about 80 per round with panning and zooming; the TV about 90 per reveal. A 10-round game with 8 players is about 10 × (8 × 80 + 90) ≈ 7,300 requests before browser caching, so 5,000,000 a month is about 680 games. Leaflet runs with `keepBuffer: 1` and `updateWhenZooming: false` to keep requests down. Map max zoom is 13 (about 19 m per pixel), which is more than any bullseye needs.
+Budget: a phone shows about 10 tiles per view and about 80 per round with panning and zooming; the TV about 90 per reveal. A 10-round game with 8 players is about 10 × (8 × 80 + 90) ≈ 7,300 requests before browser caching, so 5,000,000 a month is about 680 games. (These counts are for the earlier 256 px image tiles. Vector tiles are 512 px, so a view takes fewer, but each is 35-185 KB; F63 measures a round and updates the figures.) Leaflet runs with `keepBuffer: 1` and `updateWhenZooming: false` to keep requests down. Map max zoom is 13 (about 19 m per pixel), which is more than any bullseye needs.
 
 **[default]** Fallback: **self-rendered Natural Earth tiles**, served by Pinpoint itself at `/tiles/fallback/{z}/{x}/{y}.png`.
 
 - `npm run tiles:fallback` renders zoom 0–6 from the `world-atlas` npm package (Natural Earth 1:10m land and countries as TopoJSON, public domain; a dev dependency, so nothing is downloaded beyond `npm ci`) with `topojson-client`, `d3-geo` (Web Mercator) and `@resvg/resvg-js`. It draws land, coastlines and country borders; the fallback has no lakes and no state or province borders. The tiles are **not committed**: the Dockerfile's build stage renders them into the image, and development renders them once into `server/assets/fallback-tiles/` (gitignored). Identical all-water tiles are written once and served for every all-water address. Tests use a three-tile fixture directory.
-- Colours: water `#0A0B0D`, land `#17181B`, coastline `#3A3D44` at 1 px, country borders `#4A4E57` at 0.75 px. No text.
+- Colours: water `#7CC4E8`, land `#CFE3A4`, coastline `#3E86AC` at 1 px, country borders `#8A7F5C` at 0.75 px. No text.
 - Leaflet uses it with `maxNativeZoom: 6` and `maxZoom: 13`, so it over-zooms (blurry above zoom 6). It is good enough to finish a game, not to play a small region well.
 - Attribution "Made with Natural Earth".
 
 When the fallback is used:
 
 - `PINPOINT_CARTO_KEY` is unset: `GET /api/config` returns only the fallback template.
+- The browser has no WebGL 2, or CARTO's style fails to load.
 - On a client, 4 or more CARTO tile errors within 10 s with no CARTO tile loaded in that window switch every map on that page to the fallback until the page reloads, with a small "Simplified map" badge in the map's corner.
 
-Considered and rejected: Stadia Maps (checked 2026-11-07: domain authentication without a key, but its only label-free raster is the black-and-white `stamen_toner_background`, and the free non-commercial plan is 200,000 tiles a month, about 27 eight-player games), Esri basemaps (account terms), and self-hosting a full OpenStreetMap tile server (far beyond a hobby droplet).
+Considered and rejected: Stadia Maps (checked 2026-11-07: domain authentication without a key, but its only label-free raster is the black-and-white `stamen_toner_background`, and the free non-commercial plan is 200,000 tiles a month, about 27 eight-player games), Esri basemaps (account terms), and self-hosting a full OpenStreetMap tile server (far beyond a hobby droplet). For the vivid map (2026-12-29): Voyager's image tiles (pale, and CARTO's terms don't say whether recolouring them is allowed), satellite imagery (no borders, a new Esri account), and a map drawn only from Natural Earth (nothing inland on small regions).
 
 **Panning is clamped [default].** The round map's `maxBounds` is the region box padded by 25% of its width and height on each side (latitude clamped to ±85.05°), with `maxBoundsViscosity: 1.0`. `minZoom` is the zoom that fits the padded box. Why: on a small region (Tuscany is 236 km across) an unclamped map lets a player fling themselves into the Atlantic and spend the round finding their way back; clamping also bounds tile requests. The padding still lets a player aim beyond the box edge, so a wild miss is possible and scores near zero. The World category has no horizontal clamp (`worldCopyJump: true`); latitude is clamped to ±85.05°.
 
@@ -440,7 +441,7 @@ Motion:
 
 **[default]** Palette, assigned in this order (first free slot): `#56B4E9` sky, `#E5603A` vermillion, `#44BB99` mint, `#FFAABB` pink, `#4477EE` blue, `#BBCC33` pear, `#F2F2F2` white, `#CC6677` rose, `#99DDFF` ice, `#AA4499` purple, `#EEDD88` sand, `#9F7FE0` lilac. The test is the authority, not this list: `palette.test.ts` simulates protanopia, deuteranopia and tritanopia (Machado 2009 matrices, severity 1.0) and asserts a CIEDE2000 ΔE of at least 8 between every pair under each simulation and at least 15 with normal vision, and at least 15 between every colour and `--amber`. If this list fails, the builder adjusts it until the test passes and records the final list in `docs/DECISIONS.md`. Colour is never the only cue: every pin, tile and row also carries the player's emoji.
 
-**Pin marker**: a 40 px (Screen) or 32 px (phone mini map) teardrop in the player's colour with a 3 px `--board-bg` outline and their emoji (60% of the marker's width) inside; its tip is the exact position. **Target marker**: an amber ring 28 px with a 6 px amber dot and a pulsing ring (1.2 s period). **Lines**: the great circle from pin to target, 3 px, in the player's colour, drawn as a 64-segment geodesic (`shared/geo.ts`, no plugin).
+**Pin marker**: a 40 px (Screen) or 32 px (phone mini map) teardrop in the player's colour with a 3 px `--board-bg` outline and their emoji (60% of the marker's width) inside; its tip is the exact position. **Target marker**: an amber ring 28 px with a 6 px amber dot and a pulsing ring (1.2 s period). **Lines**: the great circle from pin to target, 3 px, in the player's colour with a `--board-bg` edge so every colour reads on land and sea, drawn as a 64-segment geodesic (`shared/geo.ts`, no plugin).
 
 ### Landing page `/`
 
@@ -480,7 +481,7 @@ Phone-first. Wake Lock while the room is open; no page zoom, text selection or l
 2. **Lobby**: "Waiting for ★ Mika to start" (or the VIP's controls; see VIP controls), the read-only settings row, and the **practice map**: "Practice: find 0°, 0°". It is the real map component on the World box, unclamped, with the crosshair and Lock in. Locking in shows "1,240 km from 0°, 0°" for 3 s and a **Try again** button; the Screen wiggles their tile. Nothing is scored.
 3. **Intro**: "Round 3 of 10" and the multiplier when boosted, over the map already loaded on the region box (so tiles are cached when guessing starts). The map is not yet interactive.
 4. **Guessing**: the map fills the screen between the prompt bar and the Lock in button.
-   - The **crosshair** is fixed at the centre of the map: a 44 px amber cross with an 8 px gap at its centre and a 2 px `--board-bg` outline, `pointer-events: none`. Players pan and pinch-zoom the map under it. Two 48 px zoom buttons (+, −) sit at the right edge for one-handed use. The map opens fitted to the region box.
+   - The **crosshair** is fixed at the centre of the map: a 44 px amber cross with 4 px arms, an 8 px gap at its centre and a 3 px `--board-bg` outline, `pointer-events: none`. Players pan and pinch-zoom the map under it. Two 48 px zoom buttons (+, −) sit at the right edge for one-handed use. The map opens fitted to the region box.
    - The **prompt bar** (48 px): in Name mode, the city's display name; in Picture mode, a 72 × 48 px thumbnail (from the same opaque round token as the Screen) that opens full screen on tap, with pinch zoom and a close button. The timer sits at the right of the bar.
    - The phone sends `player:aim` with the crosshair's position (Leaflet `getCenter().wrap()`) on `move`, throttled to one per 250 ms, and on `moveend`. No other device ever receives it before the reveal.
    - **Lock in** commits the crosshair's position. It is final: there is no unlock. The phone vibrates 30 ms on Lock in and `[60, 40, 60]` at the 5 s warning. Phones are silent.
@@ -924,7 +925,7 @@ Every event has an acknowledgement `{ok: true}` or `{ok: false, error}`. Coordin
 - **Keys**: `PINPOINT_ANTHROPIC_API_KEY` stays on the server, is passed to the SDK explicitly, and is never logged or sent to a client. `PINPOINT_CARTO_KEY` stays out of the repository and the bundle, reaches browsers only inside the tile URL from `/api/config`, is website-restricted in CARTO's dashboard, and is redacted from logs.
 - **Admin** as Buzzr (Admin access). Nothing from the admin reaches a room, a socket or a game log line.
 - Escape all user text (React default; never `dangerouslySetInnerHTML`). Commons author text is stripped of HTML on the server before storing.
-- Headers: `Content-Security-Policy` with `img-src 'self' https://*.basemaps.cartocdn.com https://upload.wikimedia.org data:` (Commons only for admin candidate thumbnails), `connect-src 'self'`; `Referrer-Policy: strict-origin-when-cross-origin`.
+- Headers: `Content-Security-Policy` with `img-src 'self' https://*.basemaps.cartocdn.com https://upload.wikimedia.org data:` (Commons only for admin candidate thumbnails), `connect-src 'self' https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com`, and a `worker-src` for the MapLibre worker; `Referrer-Policy: strict-origin-when-cross-origin`.
 
 ### Rate limits and limits
 
