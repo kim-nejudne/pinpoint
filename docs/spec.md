@@ -471,6 +471,7 @@ Timings from entering FINAL **[default]**: podium 3rd step at 0.6 s, 2nd at 1.8 
 - **Boarding pass per player** (all players, in rank order, in a grid of up to 4 × 3): name, emoji and colour stripe, rank, total, best round ("Round 7 · Osaka · 960"), and average distance over played rounds ("Avg 318 km").
 - **Travel awards** (3+ players; see Travel awards).
 - "Photo credits: pinpoint.kimnejudne.dev/credits/ABCD" in Picture mode.
+- "Waiting for ★ Mika to start a rematch" stands at the left of the join strip from the start, with the join text at its right, also with no rounds played.
 - **Rematch countdown**: a 3-2-1 in 200 px flaps over the finale; on 0, round 1 of the next game begins.
 
 ### Player view `/play/:code`
@@ -489,7 +490,7 @@ Phone-first. Wake Lock while the room is open; no page zoom, text selection or l
 6. **Reveal**: a face-down card (the Pinpoint wordmark pattern) until the Screen reaches this player, then a flip to the boarding pass: distance, base points, multiplier when above ×1, round points, new total, rank ("3rd of 8"), and a "BULLSEYE" or "CLOSEST" stamp when earned. No map on the phone. A player who missed the round sees "Missed this round · 0".
 7. **Scoreboard**: their boarding pass stays, with the new rank and "Next: Round 4 of 10".
 8. **Waiting (joined mid-game)**: a "Next departure" card: "You're in from round 5. You start at 0." From the next INTRO they play.
-9. **Final**: their own boarding pass (as on the finale) and their awards, if any.
+9. **Final**: their own boarding pass (as on the finale). Under it the VIP gets a full-width 64 px primary **Rematch** and a 48 px **Back to lobby**, two taps each, from the moment FINAL opens; everyone else reads "Waiting for ★ Mika to start a rematch". Then their awards, if any.
 10. **Kicked**: "You were removed from this game" with a link home. **Room gone**: "This game has ended".
 
 **Assistive technology.** A polite `aria-live` region announces phase changes ("Round 3 of 10. Find Osaka."), lock-in ("Locked in") and the player's own result ("412 kilometres, 812 points, 3rd of 8"). The map container has `role="application"` and the label "Map. Pan to aim the crosshair."; Leaflet's keyboard panning stays on, and Enter on the focused map locks in.
@@ -516,7 +517,7 @@ Phone-first. Wake Lock while the room is open; no page zoom, text selection or l
 | INTRO, GUESSING | Pause / Resume, Skip round (two taps: "Tap again to skip"), Players (Kick, two taps), End game (two taps) |
 | REVEAL | Next, Pause / Resume, Skip round (two taps: "Tap again to void this round"), End game |
 | SCOREBOARD | Next, Pause / Resume, Round settings, Players, End game |
-| FINAL | **Rematch** (big), Back to lobby (two taps), Players |
+| FINAL | **Rematch** (big, two taps: "Tap again to rematch"), Back to lobby (two taps), Players |
 | FINAL, counting down | **Cancel** |
 
 - **Next** skips ahead: REVEAL to the scoreboard (or the finale), SCOREBOARD to the next round.
