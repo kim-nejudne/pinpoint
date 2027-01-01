@@ -6,6 +6,9 @@ import { Segmented } from './VipLobby.js';
 
 /** How long a two-tap control stays armed (DESIGN.md "Button"). */
 export const CONFIRM_MS = 3000;
+/** The armed labels, shared with the final screen's own buttons. */
+export const REMATCH_CONFIRM = 'Tap again to rematch';
+export const LOBBY_CONFIRM = 'Tap again to go to the lobby';
 
 const PRIMARY =
   'min-h-12 w-full rounded-button bg-amber px-6 text-lg font-semibold text-board-bg [@media(hover:hover)]:hover:brightness-110 active:scale-[0.96] disabled:opacity-50';
@@ -38,13 +41,14 @@ const CONTROLS: Record<
   },
   // SPEC-QUESTION: DECISIONS 29 (End game takes two taps in every phase)
   end: { label: 'End game', style: DESTRUCTIVE, confirm: () => 'Tap again to end the game' },
-  rematch: { label: 'Rematch', style: REMATCH, stay: true },
+  // SPEC-QUESTION: DECISIONS 76 (Rematch takes two taps)
+  rematch: { label: 'Rematch', style: REMATCH, confirm: () => REMATCH_CONFIRM, stay: true },
   rematchCancel: { label: 'Cancel', style: SECONDARY },
   // SPEC-QUESTION: DECISIONS 32 (the armed label)
   backToLobby: {
     label: 'Back to lobby',
     style: SECONDARY,
-    confirm: () => 'Tap again to go to the lobby',
+    confirm: () => LOBBY_CONFIRM,
   },
 };
 

@@ -13,6 +13,7 @@ import { BoardingPass, PassFlip, Stamp } from './BoardingPass.js';
 import { MapView } from './MapView.js';
 import { PausedOverlay } from './PausedOverlay.js';
 import { pinIcon } from './PinMarker.js';
+import { CONFIRM_MS, LOBBY_CONFIRM, REMATCH_CONFIRM } from './VipDrawer.js';
 
 type Round = NonNullable<PlayerView['round']>;
 
@@ -63,7 +64,7 @@ function PlayPhase({ view, socket }: { view: PlayerView; socket: GameSocket | nu
   const [locked, setLocked] = useState<{ round: number; zoom: number } | null>(null);
   const { phase, round, me } = view;
 
-  if (phase === 'FINAL') return <FinalCard view={view} />;
+  if (phase === 'FINAL') return <FinalCard view={view} socket={socket} />;
   if (me.waiting || !round) return <WaitingCard view={view} round={round} socket={socket} />;
   if (phase === 'INTRO' || phase === 'GUESSING') {
     if (round.myLock) {
@@ -578,15 +579,77 @@ function RevealNext({ view, socket }: { view: PlayerView; socket: GameSocket | n
   );
 }
 
-/** A full-width 64 px primary button that sends `event` once, with its refusal underneath. */
+/**
+ * The final screen: the VIP's Rematch and Back to lobby, or whom the others wait for.
+ * SPEC-QUESTION: DECISIONS 76 (on the screen itself, from the start of FINAL, two taps each)
+ */
+function FinalNext({ view, socket }: { view: PlayerView; socket: GameSocket | null }) {
+  // One at a time, as in the drawer: arming one button disarms the other.
+  const [armed, setArmed] = useState<'rematch' | 'lobby' | null>(null);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(null), CONFIRM_MS);
+    return () => clearTimeout(t);
+  }, [armed]);
+  if (view.me.isVip)
+    return (
+      <div className="flex w-full flex-col gap-3">
+        <BigButton
+          label="Rematch"
+          confirm={{
+            label: REMATCH_CONFIRM,
+            armed: armed === 'rematch',
+            arm: (on) => setArmed(on ? 'rematch' : null),
+          }}
+          event="vip:rematch"
+          view={view}
+          socket={socket}
+        />
+        <BigButton
+          label="Back to lobby"
+          confirm={{
+            label: LOBBY_CONFIRM,
+            armed: armed === 'lobby',
+            arm: (on) => setArmed(on ? 'lobby' : null),
+          }}
+          event="vip:backToLobby"
+          secondary
+          view={view}
+          socket={socket}
+        />
+      </div>
+    );
+  return (
+    view.vipName && (
+      <p className="text-center text-lg text-text-dim">
+        Waiting for ★ {view.vipName} to start a rematch
+      </p>
+    )
+  );
+}
+
+const BIG =
+  'board-face h-16 w-full rounded-button bg-amber text-2xl text-board-bg [@media(hover:hover)]:hover:brightness-110 active:scale-[0.96] disabled:opacity-50 disabled:active:scale-100';
+const SECONDARY =
+  'min-h-12 w-full rounded-button border border-line px-6 font-semibold text-text [@media(hover:hover)]:hover:bg-board-panel active:scale-[0.96] disabled:opacity-50 disabled:active:scale-100';
+
+/**
+ * A full-width 64 px primary button (48 px outlined when `secondary`) that sends `event` once, with
+ * its refusal underneath. With `confirm` the first tap only arms it.
+ */
 function BigButton({
   label,
+  confirm,
   event,
+  secondary = false,
   view,
   socket,
 }: {
   label: string;
-  event: 'player:ready' | 'vip:next';
+  /** A two-tap button: its armed label, and the armed state its parent holds. */
+  confirm?: { label: string; armed: boolean; arm: (on: boolean) => void };
+  event: 'player:ready' | 'vip:next' | 'vip:rematch' | 'vip:backToLobby';
+  secondary?: boolean;
   view: PlayerView;
   socket: GameSocket | null;
 }) {
@@ -601,6 +664,8 @@ function BigButton({
   }, [socket]);
   function send() {
     if (sending || !socket) return;
+    if (confirm && !confirm.armed) return confirm.arm(true);
+    confirm?.arm(false);
     navigator.vibrate?.(30); // spec: Sound and haptics (absent on iOS Safari)
     setSending(true);
     setError(null);
@@ -615,10 +680,16 @@ function BigButton({
         type="button"
         onClick={send}
         disabled={sending || !socket || view.paused !== null}
-        className="board-face h-16 w-full rounded-button bg-amber text-2xl text-board-bg [@media(hover:hover)]:hover:brightness-110 active:scale-[0.96] disabled:opacity-50 disabled:active:scale-100"
+        className={secondary ? SECONDARY : BIG}
       >
-        {sending ? '…' : label}
+        {sending ? '…' : confirm?.armed ? confirm.label : label}
       </button>
+      {/* The armed label is announced: only the button text changes. */}
+      {confirm && (
+        <p aria-live="polite" className="sr-only">
+          {confirm.armed && confirm.label}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-center text-delayed">
           {error}
@@ -667,12 +738,12 @@ function WaitingCard({
   );
 }
 
-/** FINAL: the player's own finale pass and their awards (spec: Player view, item 9). */
-function FinalCard({ view }: { view: PlayerView }) {
+/** FINAL: the player's own finale pass, what comes next, and their awards (spec: Player view, item 9). */
+function FinalCard({ view, socket }: { view: PlayerView; socket: GameSocket | null }) {
   const { me, final } = view;
   if (!final)
     return (
-      <main className="flex flex-1 flex-col px-4 py-6">
+      <main className="flex flex-1 flex-col gap-6 px-4 py-6">
         <BoardingPass
           label="Your standing"
           color={me.color}
@@ -681,6 +752,7 @@ function FinalCard({ view }: { view: PlayerView }) {
         >
           <p className="board-face text-3xl">No rounds played</p>
         </BoardingPass>
+        <FinalNext view={view} socket={socket} />
       </main>
     );
   const { pass, awards } = final;
@@ -702,6 +774,8 @@ function FinalCard({ view }: { view: PlayerView }) {
         {pass.bestRound && <p className="board-face">{pass.bestRound}</p>}
         {pass.avgKm !== null && <p className="board-face">Avg {formatKm(pass.avgKm)}</p>}
       </BoardingPass>
+      {/* Above the awards, so it is in reach without scrolling. */}
+      <FinalNext view={view} socket={socket} />
       {awards.length > 0 && (
         <section aria-labelledby="my-awards" className="flex flex-col gap-3">
           <h2 id="my-awards" className="board-face text-xl text-amber">

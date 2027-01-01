@@ -923,6 +923,17 @@ describe('Screen finale', () => {
     expect(passes()).toHaveLength(1);
   });
 
+  it('names whom the room waits for from the start, also with no rounds played', () => {
+    renderScreen();
+    socket.fire('state', gameView({ phase: 'SCOREBOARD' }));
+    expect(screen.queryByText(/to start a rematch/)).toBeNull();
+    socket.fire('state', gameView({ phase: 'FINAL', final: FINAL }));
+    expect(screen.getByText('Waiting for ★ Mika to start a rematch')).toBeTruthy();
+    expect(screen.getByText(/^Join at .* · code WXYZ$/)).toBeTruthy();
+    socket.fire('state', gameView({ phase: 'FINAL', round: null, final: null }));
+    expect(screen.getByText('Waiting for ★ Mika to start a rematch')).toBeTruthy();
+  });
+
   it('shows the photo-credits address in Picture mode only', () => {
     renderScreen();
     const settings = { ...lobbyView().settings, mode: 'picture' as const };

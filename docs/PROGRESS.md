@@ -63,6 +63,26 @@ Things only Kim can do: real devices, real accounts and keys, live third-party s
 
 <!-- entries below, newest first -->
 
+## F65 — Rematch on the final screen (2027-01-01)
+**What changed:**
+- Phone (`PlayGame.tsx`): under the final pass the VIP gets a 64 px **Rematch** and a 48 px **Back to lobby**, two taps each, as soon as FINAL opens; everyone else reads "Waiting for ★ Mika to start a rematch". `BigButton` gains `confirm` (two taps) and `secondary`. `format.ts`: the live region says it too.
+- Drawer (`VipDrawer.tsx`): Rematch takes two taps there as well.
+- Screen (`Screen.tsx`): the same line at the left of the join strip in FINAL, with the join text at its right.
+- No server change: `vip:rematch` and `vip:backToLobby` are as F24 left them.
+
+**Decisions:** DECISIONS 76 (row 32's one tap superseded), and proposed spec changes for Kim to apply.
+
+**New dependencies:** none.
+
+**Tests:** `Play` (the two buttons, two taps, one send, the refusal, disarming after 3 s, one armed at a time, the waiting line, the place above the awards, the announcement), `VipDrawer` (Rematch's second tap), `Screen` (the line in FINAL only, also with no rounds played). Older tests that tapped Rematch once now tap twice, and the finale's announcement has its new sentence, in the e2e too. `npm run format:check`, `lint`, `typecheck`, `test`, `build` and `npm run e2e` pass.
+
+**Reviews:**
+- spec-checker and ui-reviewer: FAIL first, both because the Screen's line sat under the join strip with 9 to 12 players; it now stands in the strip. Also applied: arming one button disarms the other. Neither was run again after the fixes; the playtest was.
+- secrecy-reviewer: PASS, before the line moved to the strip (still only the VIP's name).
+- playtest: the phone steps pass on a 360 px VIP phone, a second phone and a Screen, before and after the fixes, with no console errors in the first run. With 12 players and a 16-letter VIP name the line and the join text fit the strip (y 1035 to 1077). To the Backlog, older than F65: the Picture-mode photo credits are hidden under the strip with 9 to 12 players, the podium's "3", the truncated name in the phone's top bar.
+
+**How to try it:** `npm run dev`, open http://localhost:5180, **Show**, join from two browser windows, play a round, then ★ → **End game** · the VIP's window shows **Rematch** and **Back to lobby** under the pass; the other window and the Screen say whom they wait for.
+
 ## B04 — One failed Wikimedia call fails a whole level (2026-12-30)
 **What changed:**
 - `server/generate/wikimedia.ts`: the three retries (after 2, 5 and 10 s, or `Retry-After`) now also cover any 5xx and a connection that fails, times out or is cut short. Only 429, 503 and maxlag were retried before.

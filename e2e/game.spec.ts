@@ -160,9 +160,11 @@ test('a 5-round Name game reaches the finale with no target before its reveal', 
 
   await expect(screen.getByRole('list', { name: 'Podium' })).toBeVisible({ timeout: 60_000 });
   for (const p of phones)
-    await expect(p.page.getByText(/^Final\. \S+ of 2, [\d,]+ points\.$/)).toBeAttached({
-      timeout: 30_000,
-    });
+    await expect(
+      p.page.getByText(
+        /^Final\. \S+ of 2, [\d,]+ points\. (Press Rematch to play again|Waiting for Ana to start a rematch)\.$/,
+      ),
+    ).toBeAttached({ timeout: 30_000 });
 
   // The Screen's reveal views name each round's target.
   const all = [screenTraffic, ...phones.map((p) => p.traffic)];

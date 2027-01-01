@@ -290,9 +290,20 @@ function Lobby({ view }: { view: ScreenView }) {
 
 function JoinStrip({ view }: { view: ScreenView }) {
   const host = new URL(view.joinUrl).host;
+  // SPEC-QUESTION: DECISIONS 76 (in the strip: 9 or more boarding passes fill the finale above it)
+  const vip = view.phase === 'FINAL' && view.players.find((p) => p.isVip);
   return (
-    <p className="mt-auto flex h-12 shrink-0 items-center justify-center bg-board-panel text-[24px] text-text">
-      Join at {host} · code {view.code}
-    </p>
+    <div
+      className={`mt-auto flex h-12 shrink-0 items-center bg-board-panel px-16 text-[24px] text-text ${vip ? 'justify-between' : 'justify-center'}`}
+    >
+      {vip && (
+        <p className="text-[28px] font-semibold text-amber">
+          Waiting for ★ {vip.name} to start a rematch
+        </p>
+      )}
+      <p>
+        Join at {host} · code {view.code}
+      </p>
+    </div>
   );
 }

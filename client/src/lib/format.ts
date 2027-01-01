@@ -85,16 +85,20 @@ const num = (n: number) => n.toLocaleString('en-US');
 /**
  * The phone's polite aria-live line (spec: Assistive technology): phase changes ("Round 3 of 10.
  * Find Osaka."), lock-in ("Locked in.") and the player's own result ("412 kilometres, 812 points."),
- * with the rank from the scoreboard on, and whose Next a finished reveal waits for. Empty where the phone has nothing new to say.
+ * with the rank from the scoreboard on, and whom a finished reveal or game waits for. Empty where the phone has nothing new to say.
  */
 // SPEC-QUESTION: DECISIONS 65 (which phases speak, and the rank waiting for the scoreboard)
 export function announcement(view: PlayerView): string {
   const { phase, round, me, myResult } = view;
   if (phase === 'FINAL') {
     const pass = view.final?.pass;
-    return pass
+    const result = pass
       ? `Final. ${ordinal(pass.rank)} of ${view.playerCount}, ${num(pass.total)} points.`
       : 'Final. No rounds played.';
+    const rematch = me.isVip
+      ? 'Press Rematch to play again.'
+      : view.vipName && `Waiting for ${view.vipName} to start a rematch.`;
+    return [result, rematch].filter(Boolean).join(' ');
   }
   const next = !view.revealDone
     ? ''

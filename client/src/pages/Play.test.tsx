@@ -633,9 +633,12 @@ describe('Play', () => {
                 },
               },
             ),
-            'Final. 2nd of 3, 4,210 points.',
+            'Final. 2nd of 3, 4,210 points. Waiting for Mika to start a rematch.',
           ],
-          [gameView('FINAL', {}, { final: null }), 'Final. No rounds played.'],
+          [
+            gameView('FINAL', {}, { me: me({ isVip: true }), final: null }),
+            'Final. No rounds played. Press Rematch to play again.',
+          ],
           [lobbyView(), ''],
         ];
         for (const [view, text] of steps) {
@@ -1004,6 +1007,82 @@ describe('Play', () => {
       expect(card.textContent).toBe('🐸FinalNo rounds played');
     });
 
+    describe('Rematch on the final screen', () => {
+      const final = (isVip: boolean, overrides: Partial<PlayerView> = {}) =>
+        gameView('FINAL', {}, { me: me({ isVip }), ...overrides });
+      const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+      it('gives the VIP a big Rematch that takes two taps, sends once and shows a refusal', async () => {
+        await inGame(final(true));
+        expect(screen.getByRole('button', { name: 'Rematch' }).className).toContain('h-16');
+        tap('Rematch');
+        expect(sent('vip:rematch')).toHaveLength(0);
+        tap('Tap again to rematch');
+        fireEvent.click(screen.getByRole('button', { name: '…' }));
+        expect(sent('vip:rematch')).toHaveLength(1);
+        act(() =>
+          sent('vip:rematch')[0]!.ack({ ok: false, error: 'That category is not available' }),
+        );
+        expect(screen.getByRole('alert').textContent).toBe('That category is not available');
+        // Armed again only by a new first tap.
+        expect(screen.getByRole('button', { name: 'Rematch' })).toBeTruthy();
+      });
+
+      it('disarms after 3 s', async () => {
+        await inGame(final(true));
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+          tap('Rematch');
+          act(() => vi.advanceTimersByTime(2_999));
+          expect(screen.getByRole('button', { name: 'Tap again to rematch' })).toBeTruthy();
+          act(() => vi.advanceTimersByTime(1));
+          tap('Rematch');
+          expect(sent('vip:rematch')).toHaveLength(0);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('has Back to lobby under it, two taps too', async () => {
+        await inGame(final(true));
+        tap('Back to lobby');
+        expect(sent('vip:backToLobby')).toHaveLength(0);
+        tap('Tap again to go to the lobby');
+        expect(sent('vip:backToLobby')).toHaveLength(1);
+      });
+
+      it('arms one button at a time', async () => {
+        await inGame(final(true));
+        tap('Rematch');
+        tap('Back to lobby');
+        expect(screen.getByRole('button', { name: 'Tap again to go to the lobby' })).toBeTruthy();
+        tap('Rematch');
+        expect(sent('vip:rematch')).toHaveLength(0);
+        expect(screen.getByRole('button', { name: 'Back to lobby' })).toBeTruthy();
+      });
+
+      it('tells everyone else whom they wait for, with no buttons', async () => {
+        await inGame(final(false));
+        expect(screen.getByText('Waiting for ★ Mika to start a rematch')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: 'Rematch' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Back to lobby' })).toBeNull();
+      });
+
+      it('is there after a played game too, above the awards', async () => {
+        const pass = { playerId: 'p1', rank: 1, total: 6500, bestRound: null, avgKm: null };
+        const award = {
+          id: 'pinpointPilot' as const,
+          title: 'Pinpoint Pilot',
+          playerIds: ['p1'],
+          stat: '2 bullseyes',
+        };
+        await inGame(final(true, { final: { pass, awards: [award] } }));
+        const rematch = screen.getByRole('button', { name: 'Rematch' });
+        const awards = screen.getByRole('region', { name: 'Your travel awards' });
+        expect(rematch.compareDocumentPosition(awards)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+    });
+
     it('opens the VIP drawer only from the ★ button, over a paused round', async () => {
       const vip = { categories: [], screenCount: 1, players: [], controls: [] };
       await inGame(
@@ -1093,7 +1172,9 @@ describe('Play', () => {
       await inGame(final(null));
       expect(screen.queryByRole('img', { name: /Rematch in/ })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'VIP controls' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
+      const drawer = within(screen.getByRole('dialog'));
+      fireEvent.click(drawer.getByRole('button', { name: 'Rematch' }));
+      fireEvent.click(drawer.getByRole('button', { name: 'Tap again to rematch' }));
       act(() => sent('vip:rematch')[0]!.ack({ ok: true }));
       socket.fire('state', final(NOW + 3000, ['rematchCancel']));
       expect(screen.getByRole('img', { name: 'Rematch in 3' })).toBeTruthy();

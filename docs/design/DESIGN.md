@@ -89,7 +89,7 @@ One section per screen in the spec, in flow order. There are no mocks; every lay
 - **Paused**: gate label "Delayed" in `--delayed`, timer stopped, banner "Delayed · the VIP paused the game"; 3-2-1 on resume.
 - **Reveal**: top band with the place name in flaps and the fact line (Picture: 240 px thumbnail and full credit beside it); map 1340 px left, rail 580 px right; map non-interactive, fits target and pins with 80 px padding, max zoom 11. Missed players last on the rail with "—". Finished: "Waiting for ★ Mika to press Next", 28 px amber on `--board-panel`, over the map's bottom left corner.
 - **Scoreboard**: full-screen departures board, rows reorder with a 600 ms slide.
-- **Finale**: podium (3rd at 0.6 s, 2nd at 1.8 s, 1st at 3.0 s), boarding passes from 5.0 s (150 ms apart, grid up to 4 × 3), awards from 8.0 s (one per 2.5 s, flap cards), photo-credits line in Picture mode, rematch 3-2-1 overlay. Zero rounds: "No rounds played".
+- **Finale**: podium (3rd at 0.6 s, 2nd at 1.8 s, 1st at 3.0 s), boarding passes from 5.0 s (150 ms apart, grid up to 4 × 3), awards from 8.0 s (one per 2.5 s, flap cards), photo-credits line in Picture mode, rematch 3-2-1 overlay. "Waiting for ★ Mika to start a rematch", 28 px amber, at the left of the join strip from the start, with the join text at its right. Zero rounds: "No rounds played".
 - **Game ended**: "This game has ended" with a link home.
 
 ### Player `/play/:code` (phones 360–430 px wide; portrait)
@@ -103,7 +103,7 @@ One section per screen in the spec, in flow order. There are no mocks; every lay
 - **Reveal**: face-down card, flips to the result pass when the Screen reaches this player. Missed: "Missed this round · 0". No map. Finished: the VIP gets a 64 px primary **Next** under the card, everyone else "Waiting for ★ Mika to press Next".
 - **Scoreboard**: the pass stays, new rank, "Next: Round 4 of 10".
 - **Waiting**: "Next departure" card, "You're in from round 5. You start at 0."
-- **Final**: own finale pass and awards. VIP drawer: Rematch (big), Back to lobby, Players; Cancel during the countdown.
+- **Final**: own finale pass; under it the VIP's 64 px primary **Rematch** and 48 px outlined **Back to lobby** (two taps each), or "Waiting for ★ Mika to start a rematch" for everyone else; then the awards. VIP drawer: Rematch (big, two taps), Back to lobby, Players; Cancel during the countdown.
 - **Kicked**: "You were removed from this game" with a link home. **Room gone**: "This game has ended".
 
 ### Credits `/credits/:code`

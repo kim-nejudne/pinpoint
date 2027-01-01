@@ -236,9 +236,11 @@ describe('VipDrawer Rematch and Back to lobby', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('Rematch sends on one tap and leaves the drawer open for Cancel', () => {
+  it('Rematch takes two taps and leaves the drawer open for Cancel', () => {
     renderDrawer('FINAL');
     fireEvent.click(screen.getByRole('button', { name: 'Rematch' }));
+    expect(socket.emitted).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Tap again to rematch' }));
     expect(socket.emitted.map((e) => e.event)).toEqual(['vip:rematch']);
     act(() => socket.emitted[0]!.ack({ ok: true }));
     expect(onClose).not.toHaveBeenCalled();
